@@ -1,0 +1,105 @@
+﻿<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Последний звон · Геймдизайн-документ</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #e6dfd1; color: #29231f; font: 16px/1.5 Georgia, serif }
+    main { max-width: 1030px; margin: 3vw auto; padding: 32px 6% 38px; background: #fffaf0;
+      border-top: 6px solid #772638; box-shadow: 0 15px 50px #39251917 }
+    header, footer, .hero { display: flex; align-items: center; justify-content: space-between; gap: 20px }
+    header, footer { font: 14px/1.55 Arial, sans-serif }
+    header { border-bottom: 1px solid; padding-bottom: 14px }
+    .label, h3 { font: bold 12px/1.5 Arial, sans-serif; letter-spacing: .12em;
+      text-transform: uppercase; color: #80283a; margin: 0 }
+    a { color: #80283a; text-underline-offset: 4px }
+    .hero { padding: 26px 0 }
+    svg { width: 21%; flex: none; color: #772638 }
+    h1, h2 { font-weight: normal; margin: 0; line-height: 1.1; letter-spacing: -.04em }
+    h1 { font-size: clamp(42px, 6.4vw, 82px); margin: 8px 0 16px }
+    p { margin: 8px 0 0 }
+    .hero p { font-size: 19px; max-width: 60ch }
+    section { border-top: 1px solid #bcae96; padding: 22px 0 24px }
+    h2 { font-size: 30px; margin-bottom: 18px }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px }
+    .pair { grid-template-columns: 1fr 1fr }
+    .note { border-left: 3px solid #80283a; padding-left: 16px; margin-top: 20px;
+      color: #682030; font-size: 18px; font-style: italic }
+    footer { border-top: 1px solid; padding-top: 16px }
+    footer span { color: #705f50 }
+    @media screen and (max-width: 760px) {
+      main { margin: 0; padding: 24px }
+      .grid { grid-template-columns: 1fr; gap: 16px }
+      header, footer { flex-wrap: wrap; gap: 8px }
+      svg { display: none }
+    }
+    @page { size: A4; margin: 14mm }
+    @media print {
+      body { background: white; font-size: 10.5pt; line-height: 1.35 }
+      main { padding: 14px 0; margin: 0; box-shadow: none; background: white }
+      h1 { font-size: 42pt }
+      .hero p, .note { font-size: 13pt }
+      section, .hero { padding: 14px 0 } h2 { font-size: 24px; margin-bottom: 12px } .grid { gap: 18px } .note { margin-top: 12px } a { display: none }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="label">Геймдизайн-документ &nbsp; / &nbsp; GDD</div>
+    <a href="./evo-arena/index.html">Открыть игру ↗</a>
+  </header>
+  <div class="hero">
+    <div>
+      <div class="label">Пошаговая стратегия · Тёмное фэнтези · Браузер на ПК</div>
+      <h1>Последний звон</h1>
+      <p>Четыре колокола удерживают души пленников в проклятой крепости. Игрок начинает путь с единственным спутником — Безликим. Чтобы снять проклятие, нужно вырастить новых существ, победить стражей и разбить все четыре колокола.</p>
+    </div>
+    <svg viewBox="0 0 180 190" fill="none" stroke="currentColor" aria-hidden="true">
+      <circle cx="90" cy="95" r="77" stroke-dasharray="1 5"/>
+      <circle cx="90" cy="95" r="69"/>
+      <path d="M90 1v33M90 156v33M1 95h36M143 95h36M28 33l20 20m84 84 20 20M28 157l20-20m84-84 20-20"/>
+      <g transform="rotate(-13 90 95)" stroke-width="3">
+        <circle cx="90" cy="48" r="9"/>
+        <circle cx="90" cy="135" r="10" fill="currentColor"/>
+        <path fill="currentColor" d="M35 132Q53 118 54 88C56 42 124 42 126 88Q127 118 145 132Z"/>
+        <path stroke="#fffaf0" d="M48 124h84M56 113h68M63 103Q63 69 84 64M90 75l-6 15 6 13 6-13Z"/>
+      </g>
+    </svg>
+  </div>
+  <section>
+    <h2>Игровой цикл</h2>
+    <div class="grid">
+      <div><h3>01 &nbsp; Маршрут</h3>
+        <p>Игрок выбирает спутника и намечает путь через подземелье. Дополнительный бой позволит спасти больше душ, но хватит ли здоровья на босса?</p></div>
+      <div><h3>02 &nbsp; Бой</h3>
+        <p>Игрок видит намерение врага и выбирает приём. Можно потратить силу на защиту сейчас или сберечь её для следующего удара. Гибель спутника прерывает поход.</p></div>
+      <div><h3>03 &nbsp; Ковен</h3>
+        <p>Победы пополняют коллекцию. Игрок выбирает двух существ для скрещивания и оставляет одного потомка. Оба родителя покидают коллекцию.</p></div>
+    </div>
+  </section>
+  <section>
+    <h2>Как связаны два алгоритма</h2>
+    <div class="grid pair">
+      <div><h3>Динамическое программирование Беллмана</h3>
+        <p>Игра рассчитывает лучший путь от текущего хода до победы. Цель — спасти максимум душ, а при равном результате сохранить больше здоровья. После похода игрок сравнивает свои решения с оптимальными и видит, где потерял преимущество.</p></div>
+      <div><h3>Генетический алгоритм</h3>
+        <p>Игрок выбирает родителей и способ наследования характеристик. Мутации вносят случайные изменения. Чтобы решить, кого оставить, игрок сравнивает потомков с родителями по их приспособленности к выбранному подземелью.</p></div>
+    </div>
+    <p class="note">Мера приспособленности существа — лучший результат, который для него рассчитал метод Беллмана. Смена подземелья может изменить и выбор родителей.</p>
+  </section>
+  <section>
+    <h2>Интерфейс и обучение</h2>
+    <p>На тёмной карте крепости золото выделяет выбранный путь. Пошаговые подсказки ведут игрока от первого боя до отбора потомства. На карте игрок сравнивает маршруты, а в ковене проверяет, как наследование меняет шансы на победу.</p>
+  </section>
+  <footer>
+    <div class="label">Авторы</div>
+    <div>Дерягин Иван Львович &nbsp; <span>465749</span></div>
+    <div>Егоров Данил Дмитриевич &nbsp; <span>465837</span></div>
+  </footer>
+</main>
+</body>
+</html>
+
