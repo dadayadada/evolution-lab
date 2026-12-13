@@ -1,0 +1,35 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "none",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": [],
+    "outFile": "public/game.js",
+    "noEmitOnError": true,
+    "alwaysStrict": true,
+    "skipLibCheck": true,
+    "newLine": "lf"
+  },
+  "files": [
+    "src/types.ts",
+    "src/bootstrap.ts",
+    "src/data/species.ts",
+    "src/art/creatures.ts",
+    "src/data/balance.ts",
+    "src/state/session.ts",
+    "src/game/bellman.ts",
+    "src/ui/combat.ts",
+    "src/game/rewards.ts",
+    "src/ui/route.ts",
+    "src/ui/study.ts",
+    "src/game/expedition.ts",
+    "src/art/fortress.ts",
+    "src/state/storage.ts",
+    "src/game/genetics.ts",
+    "src/game/fitness.ts",
+    "src/ui/offspring.ts",
+    "src/ui/coven.ts",
+    "src/ui/tutorial.ts",
+    "src/main.ts"
+  ]
+}
