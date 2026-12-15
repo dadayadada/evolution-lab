@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "test": "node test.cjs",
-    "build": "tsc -p .",
+    "build": "tsc -p . --noEmit false --module none --outFile public/game.js",
     "check": "tsc -p . --noEmit"
   },
   "devDependencies": {

@@ -1,10 +1,11 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "module": "none",
+    "rootDir": "src",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": [],
-    "outFile": "public/game.js",
+    "noEmit": true,
+    "strict": false,
     "noEmitOnError": true,
     "alwaysStrict": true,
     "skipLibCheck": true,
