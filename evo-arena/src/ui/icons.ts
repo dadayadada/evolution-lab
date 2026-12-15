@@ -106,6 +106,20 @@ const geneIcons = [
   'target',
   'link',
   'bolt',
+  'shield',
+  'mirror',
+  'moon',
+  'fang',
+  'smash',
+  'gate',
+  'drop',
+  'bolt',
+  'wing',
+  'target',
+  'sword',
+  'eye',
+  'hour',
+  'bone',
 ];
 const statIcons = ['heart', 'sword', 'wing', 'shield'];
 function badge(i, hidden = false) {
@@ -118,11 +132,11 @@ function badge(i, hidden = false) {
 }
 function classIcon(p) {
   const [name, move, desc, color, path] = classes[skill(p)];
-  return `<svg class="sig roleSig" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="color:${color}" data-tip="${name} · ${move} · ${desc}" aria-label="${name}"><path d="${path}"/></svg>`;
+  return `<svg class="sig roleSig" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="color:${color}" data-tip="${move} · ${desc}" aria-label="${name}"><path d="${path}"/></svg>`;
 }
 function classLabel(p, full = false) {
   const [name, move, , color] = classes[skill(p)];
-  return `<span class="roleLabel" style="color:${color}" data-tip="${actionHint(p, 3)}">${classIcon(p)} ${name}${full ? ' · ' + move : ''}</span>`;
+  return `<span class="roleLabel" style="color:${color}" data-tip="${actionHint(p, 3)}">${classIcon(p)} ${move}</span>`;
 }
 function tip(e) {
   const el = e.target.closest('[data-tip]'),

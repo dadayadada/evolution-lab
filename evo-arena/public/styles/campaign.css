@@ -413,7 +413,6 @@
   width: 100%;
 }
 
-
 .duelist {
   display: flex;
   align-items: center;
@@ -505,4 +504,50 @@
 }
 dialog .matchups {
   grid-template-columns: 1fr;
+}
+
+.essence,
+.fertility b {
+  color: #e39a88;
+}
+.essence {
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.fertility {
+  display: block;
+  color: #cbbda6;
+  font-size: 13px;
+  margin: 6px 0;
+}
+.bloodSummary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.bloodSummary span {
+  background: #211c19;
+  padding: 12px;
+  border: 1px solid #554639;
+  border-radius: 6px;
+}
+.bloodSummary b {
+  color: #e2bf8e;
+}
+
+.potential {
+  display: block;
+  color: #e4c185;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  margin: 4px 0;
+}
+.geneBudget {
+  border-left: 3px solid #ac8b5a;
+  background: #29241e;
+  color: #dfc9aa;
+  padding: 12px 16px;
+  margin: 12px 0;
 }

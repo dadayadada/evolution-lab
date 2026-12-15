@@ -11,12 +11,7 @@ function founder(role: number, gene: number, safe = false) {
     if (!dna[k]) dna[k] = 1;
   }
   if (!safe && rnd(4) === 0) dna[pickOne(defectGenes)] = 2;
-  return creature(
-    pickOne(formsPool),
-    profile(role).map((v) => Math.round((v * (94 + rnd(13))) / 100)),
-    dna,
-    role,
-  );
+  return creature(pickOne(formsPool), pickOne(foundation).slice(), dna, role);
 }
 function reinforcements(round: number, count: number, emergency = false) {
   const q = Math.min(3, Math.floor((round + (emergency ? 0 : 1)) / 3));
@@ -27,10 +22,10 @@ function reinforcements(round: number, count: number, emergency = false) {
     [2, 11, 20],
     [3, 12, 14],
   ];
-  const start = rnd(2);
+
   return Array.from({ length: count }, (_, i) =>
     founder(
-      i === 0 ? 0 : i === 3 ? 0 : 1 + ((start + i) % 2),
+      rnd(3),
       !i
         ? q === 3
           ? [12, 3, 14][round % 3]
@@ -52,7 +47,7 @@ function threat(e: Encounter) {
   return [
     e.binding ? 'Выход заперт, пока у врага больше 60% HP.' : '',
     e.frost
-      ? 'Ледяная стена ослабляет прямые удары на 52%. Маги и носители Вечной мерзлоты пробивают её.'
+      ? 'Ледяная стена ослабляет прямые удары на 52%. Носители Исцеления или Вечной мерзлоты пробивают её.'
       : '',
     e.miasma ? 'Туман отнимает у всех по 3 HP между ходами. Чистая кровь даёт иммунитет.' : '',
     e.veil
@@ -79,6 +74,8 @@ function resolveBattle(t) {
   const injuries = t.team.filter((_, i) => !t.hp[i]).map((p) => p.uid);
   for (const p of db.list) p.wounded = injuries.includes(p.uid);
   db.squad = db.squad.filter((uid) => !injuries.includes(uid));
+  t.essenceGain = win ? [4, 5, 6, 0][t.round / 3] : 0;
+  db.essence += t.essenceGain;
   if (win) db.round += 3;
   db.ended = db.round === 12 ? 'Четыре колокола разбиты' : !db.resolve ? 'Ковен распался' : '';
   const reward = db.ended ? 0 : Math.max(2, 3 - ready().length);
@@ -101,15 +98,14 @@ function dismiss(uid) {
   const p = findPet(uid);
   if (!p.wounded && ready().length <= 3) return note('Нужны три здоровых бойца.');
   const rare = features.filter(
-    (_, j) =>
-      p.dna[j] && !flaw(j) && !db.list.some((x) => x !== p && skill(x) === skill(p) && x.dna[j]),
+    (_, j) => p.dna[j] && !flaw(j) && !db.list.some((x) => x !== p && x.dna[j]),
   );
   if (
     !confirm(
       'Отпустить ' +
         identity(p) +
         ' навсегда?' +
-        (rare.length ? ' Последний носитель в классе · ' + rare.join(', ') : ''),
+        (rare.length ? ' Последний носитель в ковене · ' + rare.join(', ') : ''),
     )
   )
     return;

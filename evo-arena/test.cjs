@@ -6,6 +6,8 @@ const ctx = vm.createContext({ document: { addEventListener() {} }, assert, cons
 const end = js.lastIndexOf('restore();');
 assert(end > 0);
 vm.runInContext(js.slice(0, end), ctx);
+// Фиксированные значения для изолированных проверок урона и лечения.
+vm.runInContext('function profile(i){return [[24,9,6,1],[27,8,7,1],[37,7,4,3]][i].slice()}', ctx);
 function verifyGame() {
   freshDB();
   assert.equal(db.list.length, 12);
@@ -73,16 +75,16 @@ function verifyGame() {
     assert(m.step(s, 3).next.used & 1);
     assert.equal(m.solve(s), m.path(s).v);
   }
-  assert(!compatible(team[0], team[1]));
+  assert(compatible(team[0], team[1]));
   assert(!compatible(team[0], team[0]));
-  assert.throws(() => offspring(team.slice(0, 2), 0));
+  assert([0, 2].includes(skill(offspring(team.slice(0, 2), 0))));
   const other = creature(10, profile(2), team[1].dna, 2);
   assert(compatible(team[0], other));
   const pair = [team[0], other];
   for (let i = 0; i < 6; i++) {
     const child = offspring(pair, i);
     assert.equal(child.gen, 1);
-    assert(!('uses' in child));
+    assert.equal(child.breeds, 2);
     assert.equal(child.skill, 2);
     assert.deepEqual(child.origin.raw, profile(2, 0));
     assert.equal(child.dna.length, features.length);
@@ -120,8 +122,7 @@ function verifyGame() {
     if (gene === 31) assert(z.next.hp[0] < a.next.hp[0]);
     if (gene === 32) assert.equal(z.next.mute[0], 4);
   }
-  assert.equal(kinRisk(0), 0);
-  assert.equal(kinRisk(1), 75);
+  assert.equal(relation(...pair).risk, 0);
   const family = [recruit(0), recruit(0)];
   family[1].family = [[family[0].uid]];
   const oldRand = Math.random;
@@ -133,13 +134,15 @@ function verifyGame() {
   } finally {
     Math.random = oldRand;
   }
-  console.log('OK · Bellman, 4 bosses, 16 attacks, statuses, 6 inheritance schemes, 3 classes');
+  console.log(
+    'OK · Bellman, 4 bosses, 16 attacks, statuses, 6 inheritance schemes, 3 active abilities',
+  );
 }
 vm.runInContext('(' + verifyGame.toString() + ')()', ctx);
 
 function verifyStrategy() {
   freshDB();
-  assert.equal(features.length, 46);
+  assert.equal(features.length, 60);
   assert.equal(effects.length, features.length);
   assert.equal(geneIcons.length, features.length);
   assert.equal(classes.length, 3);
@@ -222,7 +225,7 @@ function verifyStrategy() {
   m = fight([fighter(2, 43, 0), fighter(0)], [0, 2, 1]);
   const intercept = m.step(m.step(m.fresh(), 1).next, 4);
   assert.equal(intercept.target, 0);
-  assert.deepEqual(intercept.next.hp, [40, 24]);
+  assert.deepEqual(intercept.next.hp, [37, 24]);
   assert(intercept.immune);
   m = fight([fighter(0, 44), fighter(2)], [1, 0]);
   assert.deepEqual(m.step(m.fresh(), 0).next.hp, [16, 29]);
@@ -247,6 +250,56 @@ function verifyStrategy() {
   assert.deepEqual(m.moves(m.step({ ...m.fresh(), power: 2 }, 2).next), [-1]);
   m = fight([fighter(0, 35)], [1, 0]);
   assert.deepEqual(m.moves(m.step(m.fresh(), 0).next), [-1]);
+  const single = (g) => fight([fighter(0, g)], [0, 0, 0, 0, 0]);
+  for (let g = 46; g < 60; g++) {
+    const r = single(g),
+      s = r.fresh();
+    switch (g) {
+      case 46:
+        assert(r.step({ ...s, turn: 2 }, 0).immune);
+        break;
+      case 47:
+        assert.equal(r.step({ ...s, turn: 1 }, 0).next.hp[0], 22);
+        break;
+      case 48:
+        assert.equal(r.step({ ...s, turn: 4 }, 0).hit, 14);
+        break;
+      case 49:
+        assert.equal(r.step({ ...s, foe: 1, hp: [10] }, 0).next.hp[0], 15);
+        break;
+      case 50:
+        assert.equal(s.hp[0], 17);
+        assert.equal(r.step(s, 0).hit, 13);
+        break;
+      case 51:
+        assert.equal(r.step(s, 0).next.hp[0], 22);
+        break;
+      case 52:
+        assert.equal(r.step(s, 0).next.hp[0], 17);
+        break;
+      case 53:
+        assert.equal(r.step({ ...s, hp: [10] }, 1).next.power, 1);
+        break;
+      case 54:
+        assert.equal(r.step(s, 0).hit, 12);
+        break;
+      case 55:
+        assert.equal(r.step(s, 0).hit, 11);
+        break;
+      case 56:
+        assert.equal(r.step({ ...s, turn: 4 }, 0).hit, 18);
+        break;
+      case 57:
+        assert.equal(r.step(s, 0).hit, 6);
+        break;
+      case 58:
+        assert.equal(r.step(s, 1).next.cd, 3);
+        break;
+      case 59:
+        assert.equal(r.step({ ...s, hp: [10] }, 0).next.hp[0], 3);
+        break;
+    }
+  }
   const source = [fighter(0, 0)];
   const enemy = { ...encounter(0, 'boss'), hp: 22, pattern: [2, 0] };
   const sim = rulesFor(source, enemy);
@@ -267,7 +320,7 @@ function verifyStrategy() {
   } finally {
     Math.random = oldRand;
   }
-  console.log('OK · Bellman vs exhaustive search, 46 traits, inheritance and combat interactions');
+  console.log('OK · Bellman vs exhaustive search, 60 traits, inheritance and combat interactions');
 }
 vm.runInContext('(' + verifyStrategy.toString() + ')()', ctx);
 
@@ -283,12 +336,49 @@ function verifyCampaign() {
   parents = [1, 2];
   stage = 2;
   breed();
-  assert.equal(db.list.length, 11);
+  assert.equal(db.list.length, 13);
+  assert.equal(db.essence, 4);
+  assert.equal(findPet(1).breeds, 1);
+  assert.equal(relation(findPet(1), findPet(13)).risk, 75);
+  assert.equal(db.squad[0], 1);
+  parents = [1, 2];
+  stage = 2;
+  breed();
+  assert.equal(db.list.length, 12);
+  assert.equal(db.essence, 3);
+  assert.equal(relation(findPet(13), findPet(14)).risk, 75);
   assert(!findPet(1) && !findPet(2));
-  assert.equal(db.squad[0], 13);
+  assert.equal(db.squad[0], 14);
   assert.equal(findPet(13).gen, 1);
   assert.deepEqual(findPet(13).family[0], [1, 2]);
-  assert.equal(db.journal.length, 1);
+  assert.equal(db.journal.length, 2);
+  parents = [13, 14];
+  stage = 2;
+  breed();
+  assert.equal(findPet(15).origin.kin.risk, 75);
+  const x = { family: [[1, 2], [4], [5]] },
+    y = { family: [[1, 3], [6], [7]] };
+  assert.equal(relation(x, y).risk, 50);
+  y.family = [[8, 3], [4], [7]];
+  assert.equal(relation(x, y).risk, 25);
+  y.family = [[8, 3], [6], [5]];
+  assert.equal(relation(x, y).risk, 10);
+  db.essence = 0;
+  parents = [13, 14];
+  stage = 2;
+  breed();
+  assert.equal(db.journal.length, 3);
+  freshDB();
+  while (db.list.length < 24) db.list.push(founder(1, 0, true));
+  parents = [1, 2];
+  view = 'coven';
+  stage = 2;
+  breed();
+  assert.equal(view, 'overflow');
+  assert.equal(db.list.length, 25);
+  dismiss(25);
+  assert.equal(db.list.length, 24);
+  assert.equal(db.pending.length, 0);
   assert.deepEqual([0, 1, 2, 3, 4, 5].map(potential), [1, 2, 3, 4, 5, 5]);
   const multi = founder(0, 0, true);
   multi.dna.fill(2);
@@ -324,8 +414,9 @@ function verifyCampaign() {
   assert(!hold.canRetreat({ ...hold.fresh(), foe: 1, chain: true }));
   // Одна воспроизводимая кампания. Берём родителей только из популяции и реальных наград.
   const oldRand = Math.random;
-  Math.random = () => 0.4;
+  Math.random = () => 0.35;
   freshDB();
+  const gifts = [];
   const cross = (a, b) => {
     assert(a && b && a.uid !== b);
     parents = [a.uid, b.uid];
@@ -333,7 +424,20 @@ function verifyCampaign() {
     stage = 2;
     scheme = 0;
     breed();
-    assert(!findPet(a.uid) && !findPet(b.uid));
+    assert.equal(!!findPet(a.uid), a.breeds > 0);
+    assert.equal(!!findPet(b.uid), b.breeds > 0);
+    const newborn = db.list.at(-1);
+    while (db.pending.length)
+      dismiss(
+        db.list.find(
+          (p) =>
+            p !== newborn &&
+            !gifts.includes(p) &&
+            !db.squad.includes(p.uid) &&
+            p.uid !== 1 &&
+            p.gen === 0,
+        ).uid,
+      );
     return db.list.at(-1);
   };
   const branchA = cross(findPet(5), findPet(6));
@@ -341,7 +445,7 @@ function verifyCampaign() {
   let hero = cross(branchA, branchB);
   const frost = rulesFor([hero], enemyAt(5));
   assert.equal(planBattle(frost, [hero], frost.fresh()).final.outcome, 'Отступление');
-  const gifts = [];
+
   let helper = findPet(9);
   for (let i = 0; i < 12; i += 3) {
     if (i === 3 || i === 6) hero = cross(hero, gifts[i - 1]);
@@ -370,7 +474,9 @@ function verifyCampaign() {
     }
     assert.deepEqual(hp, d.hp);
     assert.equal(d.score, 3000 + sum(hp));
+    const balance = db.essence;
     const t = result('Победа', hp);
+    assert.equal(db.essence, balance + [4, 5, 6, 0][i / 3]);
     assert.equal(t.loot.length, 9);
     for (const j of [0, 2, 5]) gifts.push(findPet(t.loot[j].uid));
     assert(t.loot.every((p) => p.gen === 0 && activeList(p).filter((g) => !flaw(g)).length === 1));
@@ -386,3 +492,75 @@ function verifyCampaign() {
   console.log('OK · G0–G4, roster, injuries, retreat, capacity, 12 encounters and campaign end');
 }
 vm.runInContext('(' + verifyCampaign.toString() + ')()', ctx);
+
+function verifySelectionBudget() {
+  const random = Math.random;
+  let seed = 9147;
+  Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  try {
+    freshDB();
+    assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map(generationCap), [30, 35, 39, 42, 44, 45, 45]);
+    for (const g of foundation) {
+      assert.equal(statBudget(g), 30);
+      assert(
+        g[0] >= 18 &&
+          g[0] <= 39 &&
+          g[1] >= 5 &&
+          g[1] <= 12 &&
+          g[2] >= 3 &&
+          g[2] <= 10 &&
+          g[3] >= 1 &&
+          g[3] <= 5,
+      );
+    }
+    const dna = emptyDNA();
+    dna[0] = dna[1] = dna[2] = 2;
+    const noBonus = creature(1, [30, 8, 6, 3], dna, 1, 2);
+    assert.deepEqual(noBonus.g, noBonus.v);
+    const picks = new Set();
+    let low = 0,
+      high = 0,
+      optimal = 0,
+      poor = 0;
+    for (let j = 0; j < 1000; j++) {
+      const a = founder(0, 0, true),
+        b = founder(2, 1, true);
+      assert.equal(statBudget(a.g), 30);
+      assert.equal(statBudget(b.g), 30);
+      const order = [0, 1, 2, 3, 4, 5].sort(
+        (i, k) => statBudget(inheritedStats([a, b], i)) - statBudget(inheritedStats([a, b], k)),
+      );
+      optimal += statBudget(offspring([a, b], order[5]).g);
+      poor += statBudget(offspring([a, b], order[0]).g);
+      let parent = a;
+      for (let gen = 1; gen <= 6; gen++) {
+        const c = offspring([parent, b], rnd(6)),
+          budget = statBudget(c.g);
+        assert.equal(c.gen, gen);
+        assert.equal(budget, Math.min(c.origin.beforeCap, generationCap(gen)));
+        assert(c.g.every((n) => n > 0 && Number.isInteger(n)));
+        assert(c.origin.growth >= 5 && c.origin.growth <= 10);
+        assert.equal(skill(c), skill([parent, b][c.origin.source]));
+        if (gen === 1) {
+          picks.add(skill(c));
+          low += +(budget < 30);
+          high += +(budget > 30);
+        }
+        parent = c;
+      }
+    }
+    assert.equal(picks.size, 2);
+    assert(low > 0 && high > 0 && optimal > poor);
+    console.log(
+      'OK · 6000 descendants, first generation weaker/stronger',
+      low,
+      high,
+      'mean high/low scheme',
+      optimal / 1000,
+      poor / 1000,
+    );
+  } finally {
+    Math.random = random;
+  }
+}
+vm.runInContext('(' + verifySelectionBudget.toString() + ')()', ctx);

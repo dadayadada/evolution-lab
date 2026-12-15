@@ -1,25 +1,38 @@
 function breed() {
   const pair = parents.map(findPet);
+  if (view !== 'coven' || stage !== 2 || db.ended || pairProblem(pair)) return;
+  const leaving = retiring(pair),
+    notice = leaving.length
+      ? 'Ковен навсегда покинут · ' + leaving.map(identity).join(', ')
+      : 'Оба родителя останутся в ковене.';
   if (
-    view !== 'coven' ||
-    stage !== 2 ||
-    !validPair(pair) ||
-    ready().length <= 3 ||
-    pair.some((p) => p.wounded)
-  )
-    return;
-  if (
-    !confirm(pair.map(identity).join(' и ') + ' навсегда покинут ковен. Получить одного потомка?')
+    !confirm(
+      `${pair.map(identity).join(' × ')}\n${notice}\nПотратить 1 эссенцию крови и получить одного потомка?`,
+    )
   )
     return;
   const child = offspring(pair, scheme),
     lost = lastCopies(pair).filter((j) => !child.dna[j]);
-  const slot = db.squad.findIndex((x) => parents.includes(x));
-  db.squad = db.squad.filter((x) => !parents.includes(x));
+  const record = {
+    pair: copy(pair),
+    child: copy(child),
+    lost,
+    round: db.round,
+    leaving: leaving.map(identity),
+    essence: db.essence - 1,
+  };
+  const removed = new Set(leaving.map((p) => p.uid));
+  const slot = db.squad.findIndex((uid) => removed.has(uid));
+  db.squad = db.squad.filter((uid) => !removed.has(uid));
   if (slot >= 0) db.squad.splice(slot, 0, child.uid);
-  db.list = db.list.filter((x) => !parents.includes(x.uid));
+  db.essence--;
+  pair.forEach((p) => p.breeds--);
+  db.list = db.list.filter((p) => !removed.has(p.uid));
   db.list.push(child);
-  const record = { pair: copy(pair), child: copy(child), lost, round: db.round };
+  if (db.list.length > limit) {
+    db.pending = [child.uid];
+    view = 'overflow';
+  }
   db.journal.unshift(record);
   stage = scheme = 0;
   parents = [];
@@ -27,17 +40,18 @@ function breed() {
   render();
   window.scrollTo(0, 0);
   popup(`<div class="birth">${pet(child.n)}<h2>${identity(child)} · ${generationLabel(child.gen)}</h2>${classLabel(child, true)}${stats(child)}</div>
- ${abilityRows(child)}${birthDetails(record)}${btn('prepare', 'К дуэли →', 'gold')}${btn('journal', 'Журнал отбора')}`);
+ ${abilityRows(child)}${birthDetails(record)}${btn('prepare', db.pending.length ? 'Освободить место' : 'К отряду →', 'gold')}${btn('journal', 'Журнал отбора')}`);
 }
 function birthDetails(r) {
   const { pair, child: p, lost } = r,
     o = p.origin;
-  return `<p>А · ${identity(pair[0])}　 Б · ${identity(pair[1])}　 Родство · ${Math.round(100 * o.kin)}%</p>
+  return `<p>А · ${identity(pair[0])}　 Б · ${identity(pair[1])}　 Родство · ${o.kin?.label ? o.kin.label + ' · риск ' + o.kin.risk + '%' : Math.round(100 * o.kin) + '%'}</p>${r.leaving ? `<p>${r.leaving.length ? 'Покинули ковен · ' + r.leaving.join(', ') : 'Оба родителя остались'} · Эссенция −1, остаток ${r.essence}</p>` : ''}
+ ${o.growth ? `<div class="geneBudget"><b>Потенциал · ${statBudget(o.raw)} → ${statBudget(p.g)} / ${generationCap(p.gen)}</b><br>${o.rate ? traits[o.axis] + ' ' + o.rate + '%' : 'Без числовой мутации'} · Прирост +${o.growth}%${o.beforeCap > generationCap(p.gen) ? ' · До ограничения ' + o.beforeCap : ''}<br>${skillName(p)} · от родителя ${o.source ? 'Б' : 'А'}</div>` : ''}
  <p>Скрытые признаки · ${hiddenList(p)}</p>
- ${lost.length ? msg('Утрачены последние копии в классе · ' + lost.map((j) => features[j]).join(', ')) : ''}
+ ${lost.length ? msg('Утрачены последние копии в ковене · ' + lost.map((j) => features[j]).join(', ')) : ''}
  ${table(
-   ['Ген', 'Источник', 'До мутации', 'Итог'],
-   traits.map((n, j) => [n, o.mask[j] ? 'Б' : 'А', o.raw[j], p.g[j]]),
+   ['Ген', 'Источник', 'От родителей', 'После мутации', 'Итоговая база'],
+   traits.map((n, j) => [n, o.mask[j] ? 'Б' : 'А', o.raw[j], o.changed?.[j] ?? '—', p.g[j]]),
  )}
  ${table(
    ['Признак', 'Получено от А + Б', 'Изменение', 'Копии'],

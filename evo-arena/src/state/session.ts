@@ -17,7 +17,9 @@ const room = (): Fight => session.s;
 const limit = 24;
 function freshDB() {
   db = {
+    statsVersion: 2,
     serial: 1,
+    essence: 5,
     list: [],
     squad: [],
     round: 0,
@@ -37,11 +39,11 @@ function freshDB() {
   scheme = stage = 0;
   filterRole = replaceSlot = -1;
   // Три линии с четырьмя основателями. Каждый старт даёт разные пары
-  // для получения устойчивости, перехвата и сильных атак.
+  // для защиты, восстановления и усиления атак.
   const pools = [
-    [9, 43, 41, 0],
+    [9, 43, 41, 46],
     [0, 3, 14, 12],
-    [19, 40, 45, 1],
+    [48, 40, 45, 1],
   ];
   for (const [i, role] of [2, 0, 1].entries()) {
     const pool = pools[i].slice();

@@ -20,7 +20,7 @@ function render() {
         )
         .join('');
   id('fund').innerHTML =
-    `<span class="resolve" data-tip="Стойкость ковена">${icon('soul')} ${db.resolve} / 3</span>`;
+    `<span class="resolve" data-tip="Стойкость ковена">${icon('soul')} ${db.resolve} / 3</span><span class="essence" data-tip="Эссенция крови · 1 за скрещивание. За первые три района +4, +5, +6">${icon('drop')} ${db.essence}</span>`;
   id('help').hidden = view === 'road';
   id('reset').hidden = view === 'road' || db.intro;
   id('app').innerHTML = db.intro
@@ -77,8 +77,7 @@ document.addEventListener('click', (ev) => {
       );
     case 'parent': {
       const p = findPet(i);
-      if (!p || p.wounded || ready().length <= 3)
-        return note('Для скрещивания нужно больше трёх здоровых бойцов.');
+      if (!p || p.wounded || !db.essence || !p.breeds) return;
       if (parents.includes(i)) parents = [];
       else if (!parents.length || compatible(p, findPet(parents[0]))) parents.push(i);
       if (parents.length === 2) {

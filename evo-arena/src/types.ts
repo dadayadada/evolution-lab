@@ -1,5 +1,6 @@
 interface Creature {
   uid: number;
+  breeds: number;
   wounded?: boolean;
   skill?: number;
   n: number;

@@ -103,7 +103,7 @@ function report() {
           : 'Следующий бой →'
         : 'Сменить состав →';
   return `<section class="ending ${victory ? 'victory' : t.cost === 1 ? 'escape' : 'defeat'}">${landscape()}
- <div class="resultText"><small>ПОДЗЕМЕЛЬЕ ${t.q + 1} / 4 · ${realms[t.q]}</small><h1>${t.type}</h1><p>${t.cost ? 'Потеря стойкости · ' + t.cost : 'Пополнение · ' + t.loot.length}　/　Стойкость ${t.remaining}/3</p>
+ <div class="resultText"><small>ПОДЗЕМЕЛЬЕ ${t.q + 1} / 4 · ${realms[t.q]}</small><h1>${t.type}</h1><p>${t.cost ? 'Потеря стойкости · ' + t.cost : 'Пополнение · ' + t.loot.length}　/　Стойкость ${t.remaining}/3${t.essenceGain?'　·　Эссенция крови +'+t.essenceGain:''}</p>
  <b>${
    t.ending ||
    (t.injuries.length

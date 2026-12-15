@@ -133,24 +133,24 @@ function battleStart(team: Creature[], hp = team.map((p) => p.v[0])): Fight {
 }
 const WIN = 100000;
 const actions = ['Удар', 'Блок', 'Кровавый обет', 'Особенность', 'Пропустить', 'Срыв чар'];
-// Номера первых трёх классов сохранены для старых коллекций.
+// Индексы наследуемых приёмов совпадают с прежними ID для совместимости сохранений.
 const classes = [
   [
-    'Лучник',
+    'Выстрел',
     'Сквозной выстрел',
     '×1,6 атаки, игнорирует панцирь',
     '#ffbd6b',
     'M3 3Q22 2 21 21L3 3ZM3 21L21 3M15 3H21V9',
   ],
   [
-    'Маг',
     'Исцеление',
-    'Восстанавливает 30% максимума HP бойцу и снимает ожоги. Без удара',
+    'Исцеление',
+    'Восстанавливает 30% HP и снимает ожог. Даёт барьер от стихий и пробивает ледяную стену',
     '#74e9b0',
     'M12 21C9 18 2 14 2 8a5 5 0 0 1 10-2A5 5 0 0 1 22 8c0 6-7 10-10 13ZM9 11h6m-3-3v6',
   ],
   [
-    'Воин',
+    'Щиты',
     'Стена щитов',
     'Удар ×0,8 и защита бойца от ответного удара',
     '#8bd2ff',
@@ -171,7 +171,7 @@ function actionHint(p, a) {
       ? 'Барьер блокирует физический урон и стихии'
       : 'Блок на 1 ход, затем 2 хода отдыха',
     '×2,5 атаки · −2 силы, плата 10% HP',
-    row[0] + ' · ' + row[2] + ' · раз за бой',
+    row[1] + ' · ' + row[2] + ' · раз за бой',
     'Нет готовых бойцов',
     effects[45],
   ][a];
@@ -292,7 +292,8 @@ function rulesFor(team: Creature[], enemy: Encounter) {
         x.power = Math.min(2, s.power + (N === 1 && has(21) && s.hp[i] < p.v[0] / 2 ? 2 : 1));
       if (a === 1) {
         if (N === 1 && has(19)) heal(i, 4);
-        x.cd = has(17) ? 1 : 2;
+        x.cd = (has(17) ? 1 : 2) + Number(has(58));
+        if (has(53) && s.hp[i] < p.v[0] / 2) x.power = Math.min(2, x.power + 1);
         if (has(19) && !selfish)
           team.forEach((_, j) => {
             if (j !== i) heal(j, 16);
@@ -330,6 +331,7 @@ function rulesFor(team: Creature[], enemy: Encounter) {
     const damage = Math.round(
       (p.v[1] + enemy.bonus) *
         factor *
+        inheritedDamage(has, s.turn, enemy) *
         (N === 1 && has(43) && s.taunt === i ? 1.4 : 1) *
         (has(39) && (N === 1 ? s.hp[i] < p.v[0] / 2 : s.revenge) ? 1.4 : 1) *
         penalty *
@@ -346,6 +348,7 @@ function rulesFor(team: Creature[], enemy: Encounter) {
     if (damage && has(3)) x.poison = Math.max(2, x.poison);
 
     if (damage && has(11)) heal(i, Math.floor(Math.min(damage, hit) * 0.2));
+    if (!x.foe && has(49)) heal(i, Math.ceil(p.v[0] * 0.2));
     const firstHp = x.hp.slice();
     function hurt(j: number, v: number, direct = false) {
       if (v <= 0 || !x.hp[j]) return 0;
@@ -376,6 +379,8 @@ function rulesFor(team: Creature[], enemy: Encounter) {
         }
       }
       if (N === 1 && direct) {
+        if (is(s, j, 47) && s.turn > 0 && enemy.pattern[s.turn - 1] === k) v = Math.ceil(v * 0.3);
+        if (is(s, j, 59) && x.hp[j] < team[j].v[0] / 2) v = Math.ceil(v * 1.3);
         if (v >= 8 && is(s, j, 42) && !x.sacrifice) {
           v = Math.ceil(v / 2);
           x.sacrifice = 1;
@@ -404,6 +409,7 @@ function rulesFor(team: Creature[], enemy: Encounter) {
         ? s.taunt
         : i;
     const immune =
+      (has(46) && (s.turn + 1) % 3 === 0 && k !== 15) ||
       (k === 2 && is(s, target, 0)) ||
       (k === 3 && is(s, target, 1)) ||
       (k === 4 && is(s, target, 2)) ||
@@ -414,7 +420,7 @@ function rulesFor(team: Creature[], enemy: Encounter) {
         if (k === 15) x.foe = Math.min(enemy.hp, x.foe + restHP(enemy.hp));
         for (let j = 0; j < N; j++) {
           if (!x.hp[j] || (spec === 2 && !selfish)) continue;
-          if (k === 12 ? j === i && block : j !== target || block || immune) continue;
+          if (k === 12 ? j === i && (block || immune) : j !== target || block || immune) continue;
           const unit = team[j],
             bit = 1 << j;
           let amount = base(s.turn);
@@ -462,6 +468,7 @@ function rulesFor(team: Creature[], enemy: Encounter) {
     if (x.foe > 0 && x.turn < enemy.pattern.length) {
       // Ядовитый туман срабатывает на границе ходов до регенерации.
       if (enemy.miasma) for (let j = 0; j < N; j++) if (!is(s, j, 2)) hurt(j, 3);
+      if (has(52)) hurt(i, 2);
       const fallen = x.hp.some((h, j) => !h && s.hp[j] > 0);
       if (fallen) x.revenge = true;
       for (let j = 0; j < N; j++)
