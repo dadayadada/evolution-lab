@@ -18,6 +18,8 @@
     "src/data/balance.ts",
     "src/state/session.ts",
     "src/game/bellman.ts",
+    "src/ui/animate.ts",
+    "src/ui/icons.ts",
     "src/ui/combat.ts",
     "src/game/rewards.ts",
     "src/ui/route.ts",

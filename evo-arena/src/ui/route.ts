@@ -1,241 +1,119 @@
-function value(v) {
-  return isFinite(v) ? Math.floor(v / 1000) + ' душ · ' + (v % 1000) + ' HP' : 'Нет пути к победе';
-}
-let itinerary, editing, quiz, variants;
-const rooms = ['Ворота', 'Костёр', 'Темница', 'Алтарь', 'Бастион', 'Колокольня'];
-const entry = (s) => (!s.m && s.s !== 1 ? options({ ...s, h: 1 })[0].next : s);
-const least = (s) => Math.min(...losses(entry(s)));
-// Для фиксированного плана идём с конца. На выходе из боя возможны
-// шесть сочетаний силы и метки. Дешевейшая победа не всегда выгодна дальше.
-function trace(start, plan = itinerary) {
-  const memo = new Map(),
-    max = book[hero].v[0];
-  function back(s) {
-    if (s.s === 6) return { need: 1, rows: [], souls: 0, finish: s.h };
-    const key = [s.s, s.alt, s.ward, s.e, s.k, s.b, s.h].join('/');
-    if (memo.has(key)) return memo.get(key);
-    const index = s.m ? 0 : plan[s.s],
-      choice = s.m ? null : options({ ...s, h: 1 })[index];
-    const a = choice ? choice.next : s,
-      fight = !!a.m,
-      heal = s.s === 1 && !index ? campHP() : 0;
-    let bestRow;
-    function consider(t, cost) {
-      t = { ...t, h: s.h <= 0 ? 0 : Math.max(0, Math.min(max, s.h + heal - cost)) };
-      const tail = back(t),
-        need = heal ? Math.max(1, tail.need - heal) : cost + tail.need;
-      const row = {
-        s,
-        index,
-        cost,
-        heal,
-        battle: fight ? a : null,
-        after: tail.need,
-        need,
-        t,
-        fight,
-        min: fight ? least(a) : 0,
-      };
-      // При полном лечении часть HP теряется. Приоритет у запаса на финише.
-      const weight = -tail.finish * 100000 + need + 10000 * (tail.blocked || tail.need > max ? 1 : 0);
-      if (
-        !bestRow ||
-        weight < bestRow.weight ||
-        (weight === bestRow.weight && cost < bestRow.rows[0].cost)
-      )
-        bestRow = {
-          weight,
-          finish: tail.finish,
-          blocked: tail.blocked || tail.need > max,
-          need,
-          rows: [row, ...tail.rows],
-          souls: tail.souls + (fight ? enemy(a)[5] : a.r - s.r),
-        };
-    }
-    if (!fight) consider(a, choice.cost || 0);
-    else
-      losses(a).forEach((cost, i) => {
-        if (isFinite(cost))
-          consider(
-            {
-              ...a,
-              s: s.s + 1,
-              alt: 0,
-              m: 0,
-              j: 0,
-              last: 0,
-              ail: 0,
-              e: i >> 1,
-              k: i % 2,
-              r: s.r + enemy(a)[5],
-            },
-            cost,
-          );
-      });
-    memo.set(key, bestRow);
-    return bestRow;
-  }
-  const result = back(start);
-  let hp = start.h;
-  for (const row of result.rows) {
-    row.hp = hp;
-    hp = hp <= 0 ? 0 : Math.min(max, hp + row.heal - row.cost);
-    row.left = Math.max(0, hp);
-  }
-  return { ...result, ok: hp > 0, end: Math.max(0, hp) };
-}
-const supply = (t) =>
-  'Сила ' +
-  t.e +
-  (t.ward ? ' · оберег' : '') +
-  (t.k ? ' · метка' : '') +
-  (t.b ? ' · атака +' + t.b : '');
-function routeHint(s) {
-  const z = trace(s),
-    r = z.rows[0],
-    margin = s.h - z.need;
+// Узлы образуют ориентированный граф. Дороги ведут только слева направо.
+const places = [
+  ['gate', 'Вход', 6, 50, [1, 2]],
+  ['fight', 'Дозор', 22, 25, [3, 4]],
+  ['event', 'Развилка', 22, 75, [4, 5]],
+  ['camp', 'Костёр', 38, 16, [6]],
+  ['duo', 'Близнецы', 38, 50, [6, 7]],
+  ['chest', 'Тайник', 38, 84, [7]],
+  ['altar', 'Алтарь', 55, 27, [8, 9]],
+  ['fight', 'Страж', 55, 73, [9, 10]],
+  ['elite', 'Рыцарь', 73, 16, [11]],
+  ['camp', 'Костёр', 73, 50, [11]],
+  ['elite', 'Каратель', 73, 84, [11]],
+  ['boss', 'Колокол', 93, 50, []],
+] as const;
+const nodeIcons = {
+  gate: 'gate',
+  fight: 'sword',
+  event: 'star',
+  duo: 'chain',
+  camp: 'camp',
+  chest: 'chest',
+  altar: 'drop',
+  elite: 'skull',
+  boss: 'bell',
+};
+const soulsByNode = { fight: 3, elite: 5, duo: 3, boss: 10 };
+function nodeInfo(j) {
+  const kind = places[j][0];
   return (
-    '<div class="budget">' +
-    (z.ok
-      ? 'Допустимая потеря сверх плана сейчас · <b>' + margin + ' HP</b>'
-      : z.blocked
-        ? 'Для одной из комнат нужно больше HP, чем есть у спутника даже при полном здоровье.'
-        : 'По плану не хватает <b>' + -margin + ' HP</b>') +
-    (r.fight
-      ? '<br>До конца боя минимум ' +
-        r.min +
-        ' HP. По плану потратишь ' +
-        r.cost +
-        ' HP и выйдешь с ' +
-        r.t.e +
-        ' ед. силы' +
-        (r.t.k ? ' и меткой' : '') +
-        '.'
-      : '') +
+    {
+      gate: 'Начало пути',
+      event: 'Две души или лечение',
+      camp: 'Восстановить 35% здоровья отряду',
+      chest: 'Существо · тир ' + tierLabel(chapter) + ' и 1 пепел',
+      altar: 'Обменять здоровье на силу или души',
+    }[kind] || 'Бой · ' + soulsByNode[kind] + ' душ · тир ' + tierLabel(chapter)
+  );
+}
+function strip(team, hp) {
+  return (
+    '<div class="strip">' +
+    team
+      .map(
+        (p, i) =>
+          `<div class="mini ${hp[i] ? '' : 'dead'}">${pet(p.n)}<div><b>${names[p.n]} ${classIcon(p)}</b>${bar(hp[i], p.v[0])}${stats(p)}</div></div>`,
+      )
+      .join('') +
     '</div>'
   );
 }
-let pinned = null;
-function compareRoutes(z, result) {
-  if (!pinned) return '';
-  const old = trace(run, pinned),
-    delta = (n) => (n > 0 ? '+' : '') + n;
-  const changed = rooms.filter((_, i) => i >= run.s && pinned[i] !== itinerary[i]);
-  return (
-    '<div class="spread compareRoute"><div><b>План А · ' +
-    result(old) +
-    '</b>　' +
-    (old.ok && z.ok
-      ? 'Изменение · души ' + delta(z.souls - old.souls) + '　HP ' + delta(z.end - old.end)
-      : 'Текущий план · ' + result(z)) +
-    '<br><small>' +
-    (changed.length
-      ? 'Другие решения · ' + changed.join(', ')
-      : 'Меняй решения ниже, чтобы сравнить с планом А.') +
-    '</small></div><div class="flex">' +
-    btn('restoreRoute', 'Вернуть А', 'tiny') +
-    btn('unpin', 'Снять сравнение', 'tiny') +
-    '</div></div>'
-  );
+function dungeon() {
+  const t = session,
+    j = t.node,
+    access = places[j][4] as readonly number[];
+  const target = access.includes(site) ? site : access[0],
+    kind = places[target][0];
+  const path = t.path;
+  const links = places
+    .map(([, , x, y, edges], i) =>
+      edges
+        .map(
+          (k) =>
+            `<line class="${path.includes(i) && path.includes(k) ? 'traced' : i === j ? 'next' : ''}" x1="${x}%" y1="${y}%" x2="${places[k][2]}%" y2="${places[k][3]}%"/>`,
+        )
+        .join(''),
+    )
+    .join('');
+  const nodes = places
+    .map(
+      ([type, name, x, y], i) =>
+        `<button data-do="node:${i}" style="left:${x}%;top:${y}%" class="pin ${path.includes(i) ? 'visited' : ''} ${i === j ? 'here' : ''} ${i === target ? 'selected' : ''} ${type}" ${access.includes(i) ? '' : 'disabled'} data-tip="${nodeInfo(i)}">${icon(nodeIcons[type], nodeInfo(i))}<b>${i === j ? 'Вы здесь' : name}</b></button>`,
+    )
+    .join('');
+  const e = soulsByNode[kind] ? encounter(chapter, kind, t.bonus) : null;
+  return `<div class="line"><h1>${realms[chapter]}</h1><h3>${icon('soul')} ${t.souls}　${icon('chest', 'Добыча')} ${t.loot.length}　${icon('sword', 'Бонус атаки')} +${t.bonus}</h3>${btn(practice ? 'leave' : 'exit', practice ? 'Закончить тренировку' : 'Выйти с добычей')}</div>
+ ${strip(t.team, t.hp)}
+ <div class="world"><div class="chart">${landscape()}<svg class="roads">${links}</svg>${nodes}</div>
+ <section class="destination"><small>Следующий шаг</small>${e ? pet(e.art) : icon(nodeIcons[kind], nodeInfo(target))}<h2>${e?.title || places[target][1]}</h2><p>${nodeInfo(target)}</p>
+ ${e ? `<div>${icon('heart')} ${e.hp}　${icon('sword', 'Максимальный базовый урон')} до ${Math.max(...e.pattern.map((k) => Math.round(attacks[k][2] * e.scale)))}　${icon('wing')} ${12 + chapter}</div><div class="preview">${e.pattern.map((k) => icon(attacks[k][1], attacks[k][0] + ' · ' + attacks[k][3])).join('')}</div>` : ''}
+ ${btn('visit:' + target, e ? 'Вступить в бой' : 'Перейти', 'gold wide')}</section></div>
+ <small>Выбери узел на карте. Здоровье сохраняется между боями. ${t.note || ''}</small>`;
 }
-function mapView() {
-  const z = trace(run),
-    q = chapter,
-    first = !trail.length;
-  const result = (x) =>
-    x.ok
-      ? run.r + x.souls + ' душ · ' + x.end + ' HP'
-      : 'Срыв · ' + rooms[x.rows.find((r) => !r.left).s.s];
-  return (
-    '<div class="spread top"><div><div class="eyebrow">' +
-    realms[q] +
-    '　 /　 ' +
-    tag(hero) +
-    ' · ' +
-    run.h +
-    ' HP</div><h1>План похода</h1></div><div class="flex">' +
-    btn('study', '✧ Око судьбы', 'gold') +
-    btn(first ? 'home' : 'resume', first ? 'В крепость' : 'Вернуться в поход') +
-    '</div></div>' +
-    '<div class="stack"><div class="panel spread planBar"><div><h2>Прогноз · ' +
-    result(z) +
-    '</h2>' +
-    routeHint(run) +
-    '</div><div class="flex">' +
-    (pinned ? '' : btn('pin', 'Запомнить план А')) +
-    btn('resume', first ? 'Войти в район →' : 'Продолжить →', 'gold') +
-    '</div></div>' +
-    compareRoutes(z, result) +
-    '<small>Читай сверху вниз. Выбери один путь в каждой строке. Нижняя строка варианта показывает финал, если заменить только этот шаг плана. Цель — спасти до 24 душ, затем сохранить больше HP.</small>' +
-    '<div class="atlas">' +
-    rooms
-      .map((name, j) => {
-        const r = z.rows.find((row) => row.s.s === j);
-        if (!r) return '<div class="waypoint done">✓ ' + name + '</div>';
-        const s = r.s,
-          f = enemy(r.battle || s);
-        const icon = j === 1 ? '♨' : j === 3 ? '✧' : j === 5 ? bossPet(q) : r.fight ? pet(f[4]) : '◇';
-        const actions = s.m
-          ? [{ title: 'Завершить бой', desc: f[0], next: s }]
-          : options({ ...s, h: r.hp || 1 });
-        return (
-          '<section class="waypoint"><div class="stageName"><span>' +
-          icon +
-          '</span><div><b>0' +
-          (j + 1) +
-          '　' +
-          name +
-          '</b><small>' +
-          r.hp +
-          ' → ' +
-          r.left +
-          ' HP</small><small>' +
-          supply(s) +
-          '</small></div></div>' +
-          actions
-            .map((a, i) => {
-              const selected = i === r.index,
-                plan = itinerary.slice();
-              plan[j] = i;
-              const variant = selected ? z : trace(run, plan);
-              const cost = a.next.m ? ' · от −' + least(a.next) + ' HP' : '';
-              return btn(
-                'path:' + (10 * j + i),
-                '<b>' +
-                  (selected ? '◆ ' : '◇ ') +
-                  a.title +
-                  '</b><small>' +
-                  a.desc +
-                  cost +
-                  '</small><em class="' +
-                  (variant.ok ? '' : 'bad') +
-                  '">Финиш · ' +
-                  result(variant) +
-                  '</em>',
-                'fork' + (selected ? ' chosen' : ''),
-              );
-            })
-            .join('') +
-          (j === 5
-            ? '<div class="lastFoe"><b>' +
-              elements[q][0] +
-              ' · ' +
-              elements[q][3] +
-              '</b><small>' +
-              elements[q][4] +
-              '</small><small>' +
-              (s.ward ? 'Оберег действует' : 'Без оберега') +
-              ' · ' +
-              f[1] +
-              ' HP · атака ' +
-              f[2] +
-              '</small></div>'
-            : '') +
-          '</section>'
-        );
-      })
-      .join('') +
-    '</div>' +
-    '<small>«От» — минимальная потеря HP в отдельном бою. План учитывает силу и метку на выходе. Иногда стоит пожертвовать здоровьем ради следующей комнаты. Бои ручные, карту можно открыть снова.</small></div>'
-  );
+function visit(j: number, option = -1) {
+  const t = session;
+  if (view !== 'map' || !(places[t.node][4] as readonly number[]).includes(j)) return;
+  const type = places[j][0];
+  if ((type === 'altar' || type === 'event') && option < 0) {
+    const altar = type === 'altar';
+    return popup(
+      `<h2>${places[j][1]}</h2>${btn('offer:' + j, altar ? '−12 HP каждому · +8 атаки до конца похода' : 'Вылечить 20 HP каждому', 'gold', altar && t.hp.some((h) => h && h <= 12))}${btn('rescue:' + j, altar ? 'Освободить пленников · +2 души' : 'Открыть клетку · +2 души')}`,
+    );
+  }
+  t.node = j;
+  t.path.push(j);
+  t.note = '';
+  site = 0;
+  if (soulsByNode[type]) return beginFight(encounter(t.q, type, t.bonus));
+  if (option === 1) {
+    t.souls += 2;
+    t.note = 'Две души спасены';
+  } else if (type === 'chest') {
+    t.loot.push(prize(chapter));
+    t.ash++;
+    t.note = 'В тайнике существо и пепел';
+  } else if (type === 'altar') {
+    t.bonus += 8;
+    t.hp = t.hp.map((h) => (h ? h - 12 : 0));
+    t.note = 'Атака отряда +8';
+  } else {
+    t.hp = t.hp.map((h, i) =>
+      h && !active(t.team[i], 24)
+        ? Math.min(t.team[i].v[0], h + (type === 'camp' ? Math.ceil(t.team[i].v[0] * 0.35) : 20))
+        : h,
+    );
+    t.note = 'Отряд отдохнул';
+  }
+  render();
 }

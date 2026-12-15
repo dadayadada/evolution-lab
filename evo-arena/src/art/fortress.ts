@@ -1,5 +1,5 @@
 function landscape() {
-  let seed = 668 + chapter * 9 + (phase === 'road' ? run.s * 74 : 0),
+  let seed = 668 + chapter * 9 + 0,
     rand = (n) => {
       seed = (seed * 16807) % 2147483647;
       return seed % n | 0;
@@ -58,11 +58,11 @@ function landscape() {
   for (let i = 0; i < 190; i++) out += rect(rand(960), 263 + rand(56), rand(45), 1 + rand(4), '#26212b');
   for (let i = 0; i < 90; i++) out += rect(rand(960), 150 + rand(155), 1 + rand(3), 2, '#ee945799');
 
-  if (phase === 'road' && run.s === 2) {
+  if (view === 'map' && chapter === 2) {
     for (let i = 0; i < 960; i += 68) out += rect(i, 0, 7, 260, '#100d17aa');
     for (let i of [25, 118]) out += rect(0, i, 960, 9, '#17121bdd');
   }
-  if (phase === 'road' && run.s === 5) {
+  if (view === 'map' && chapter === 3) {
     for (let x of [70, 380, 690]) {
       out +=
         '<path d="M' +

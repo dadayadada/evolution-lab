@@ -1,129 +1,40 @@
-#practiceFrame {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border: 0;
-  z-index: 2147483647;
-  background: #120f15;
+.exercise {
+  max-width: 850px;
+  margin: auto;
 }
-#spotlight,
-#mentor {
-  position: fixed;
-  box-sizing: border-box;
-}
-#spotlight {
-  z-index: 2147483645;
-  border: 2px solid #ffdc8a;
-  border-radius: 12px;
-  box-shadow:
-    0 0 0 9999px #060509b8,
-    0 0 22px 4px #ffb24270,
-    inset 0 -3px 0 #ffc458;
-  pointer-events: none;
-}
-#mentor {
-  z-index: 2147483646;
-  width: min(385px, 94vw);
-  max-height: 92vh;
-  overflow: auto;
-  background: linear-gradient(135deg, #35271f, #201b20 52%);
-  border: 1px solid #dfb272;
-  box-shadow: 0 12px 40px #000b;
-  border-radius: 15px;
-  padding: 15px 18px;
-  color: #fff4db;
-  text-align: left;
-  font:
-    15px/1.45 'Segoe UI',
-    sans-serif;
-}
-#mentor p {
-  color: #e6ded2;
-  margin: 7px 0 12px;
-  line-height: 1.45;
-}
-#mentor h3 {
-  font: bold 21px Georgia;
-  color: #ffdc9d;
-  margin: 13px 0 0;
-}
-.mentorTop,
-.mentorBottom,
-.mentorProgress {
+.exercise label {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  padding: 6px 0;
+  gap: 15px;
 }
-.mentorProgress {
-  margin-top: 11px;
+.exercise input {
+  width: 94px;
 }
-.mentorProgress i {
-  height: 3px;
-  border-radius: 4px;
-  flex: 1;
-  background: #594942;
+.exercise select {
+  max-width: 62%;
 }
-.mentorProgress .lit {
-  background: #ffcb78;
+.exercise h3 {
+  margin-top: 20px;
+  color: var(--gold);
 }
-#mentor button,
-#mentor select {
-  padding: 6px 9px;
-  margin: 0;
-  font:
-    600 13px 'Segoe UI',
-    sans-serif;
-  white-space: nowrap;
-  width: auto;
+#guide section {
+  position: fixed;
+  bottom: 15px;
+  right: 24px;
+  width: 365px;
+  z-index: 5;
+  box-shadow: 0 15px 70px black;
+  border-color: var(--gold);
 }
-#mentor button:not(.gold) {
-  background: transparent;
-  color: #d4c3b9;
-  border-color: transparent;
+.highlight {
+  outline: 3px solid var(--gold);
+  outline-offset: 4px;
+  box-shadow: 0 0 24px #f4bc7877;
 }
-#mentor select {
-  max-width: 70%;
-  color: #ffe0ad;
-  background: #1a1617;
-}
-#mentor .mentorBottom b {
-  font-size: 13px;
-  color: #ffda8f;
-}
-.training .prize {
-  animation: none;
-}
-.training #mentor .mentorBottom b {
-  font-size: 12px;
-}
-@media (max-height: 740px) {
-  #mentor {
-    padding: 10px 13px;
-    width: 365px;
-    font-size: 14px;
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
   }
-  #mentor h3 {
-    margin-top: 7px;
-    font-size: 19px;
-  }
-  #mentor p {
-    margin: 6px 0 9px;
-  }
-  .mentorProgress {
-    margin-top: 7px;
-  }
-}
-.training .planBar {
-  position: static;
-}
-.training #reset {
-  display: none;
-}
-.training dialog {
-  max-height: 94vh;
-}
-.training dialog:has(.candidates) {
-  width: min(920px, 92vw);
 }

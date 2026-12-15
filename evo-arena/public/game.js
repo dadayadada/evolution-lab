@@ -1,6 +1,34 @@
 "use strict";
-const practice = document.documentElement.hasAttribute('data-practice');
-const tourSource = practice ? '' : '<!doctype html>' + document.documentElement.outerHTML;
+const saveKey = 'lastBellParty2', rooms = ['Ворота', 'Костёр', 'Темница', 'Алтарь', 'Бастион', 'Колокольня'];
+function btn(key, text, cl = '', off = false) {
+    return `<button data-do="${key}" class="${cl}" ${off ? 'disabled' : ''}>${text}</button>`;
+}
+function table(headers, rows) {
+    return `<table><thead><tr>${headers.map((x) => '<th>' + x + '</th>').join('')}</tr></thead><tbody>${rows.map((r) => '<tr>' + r.map((x) => '<td>' + x + '</td>').join('') + '</tr>').join('')}</tbody></table>`;
+}
+const msg = (s) => '<div class="notice">' + s + '</div>';
+function pick(key, list, ix = 0) {
+    return `<select id="${key}">${list.map((x, i) => `<option value="${i}" ${ix === i ? 'selected' : ''}>${x}</option>`).join('')}</select>`;
+}
+function val(key) {
+    return +id(key).value;
+}
+function popup(s) {
+    id('body').innerHTML = s;
+    if (!id('modal').open)
+        id('modal').showModal();
+    id('modal').scrollTop = 0;
+}
+function closePop() {
+    id('modal').close();
+}
+function note(s) {
+    id('toast').textContent = s;
+    clearTimeout(timer);
+    timer = setTimeout(() => (id('toast').textContent = ''), 4500);
+}
+let timer;
+const copy = (x) => JSON.parse(JSON.stringify(x));
 const forms = ['Страж', 'Гончая', 'Оракул', 'Паук', 'Ворон', 'Удав', 'Леший', 'Нетопырь', 'Призрак'];
 const names = [
     'Безликий',
@@ -580,30 +608,6 @@ function startingStats([h, a, s, d], n) {
 }
 const gift = (n) => 'Тир ' + ranks[rank(n)];
 // Особенность наследуется независимо от тира и числовых генов.
-const powers = {
-    ice: [
-        'Ледяное сердце',
-        '#94dcff',
-        'Не горит. Стойка пропускает на 30% меньше урона. Сильно против огня.',
-    ],
-    fire: [
-        'Пламя крови',
-        '#ff9b65',
-        'Иммунитет к заморозке. Удар по метке наносит ещё 40% атаки. Сильно против льда.',
-    ],
-    pure: [
-        'Чистая кровь',
-        '#97efbc',
-        'Иммунитет к отравлению. В начале каждого боя есть хотя бы 1 сила. Сильно против яда.',
-    ],
-    venom: [
-        'Ядовитый шип',
-        '#cddb66',
-        'Удар отравляет цель. В следующий ход яд наносит ещё 40% атаки. Сильно против пустоты.',
-    ],
-    life: ['Второе сердце', '#ff8dae', 'Максимум HP увеличен на 12%. Помогает пережить тяжёлые удары.'],
-};
-const powerKeys = Object.keys(powers);
 const elements = [
     ['Огонь', 'ice', 'fire', 'Вспышка', 'Ожог в следующий ход. Печать гасит пламя.', '#ff9860'],
     ['Лёд', 'fire', 'ice', 'Ледяные оковы', 'Отнимают всю силу. Защити заряд печатью.', '#85d9ff'],
@@ -617,1342 +621,1589 @@ const elements = [
         '#d6a5ff',
     ],
 ];
-const traitText = (p) => powers[p?.power]?.[0] || 'Без особенности';
-function badge(p, long = false) {
-    let m = powers[p?.power];
-    return ('<span class="ability" style="--power:' +
-        (m ? m[1] : '#a8a2a3') +
-        '">' +
-        (m ? '◆ ' : '◇ ') +
-        traitText(p) +
-        '</span>' +
-        (long && m ? '<small class="abilityInfo">' + m[2] + '</small>' : ''));
-}
-function chance(pair) {
-    return [5, 50, 100][pair.filter(Boolean).length];
-}
-function rollPower(pair, roll = rnd(100)) {
-    if (roll >= chance(pair))
-        return null;
-    const pool = pair.filter(Boolean);
-    return pool.length ? pool[rnd(pool.length)] : powerKeys[rnd(powerKeys.length)];
-}
-function inheritanceView() {
-    let pair = parents.map((i) => book[i].power), valid = pair.filter(Boolean);
-    return ('<div class="heredity">' +
-        line('Шанс мутации', chance(pair) + '%') +
-        '<small>' +
-        (valid.length
-            ? [...new Set(valid)].map((x) => powers[x][0]).join(' или ')
-            : 'Может возникнуть любая из пяти особенностей.') +
-        '</small></div>');
-}
-function powerGuide() {
-    popup('<div class="eyebrow">Ковен · Наследование</div><h2>Боевые мутации</h2><p>Одна особенность на существо. Без неё можно пройти игру. Изменение характеристики и боевая особенность определяются независимо.</p>' +
-        table(['Мутировавших родителей', 'Шанс'], [
-            [0, '5%'],
-            [1, '50%'],
-            [2, '100%'],
-        ]) +
-        '<p>Если мутировал один родитель, при успехе передаётся его особенность. Если оба — случайно выбирается одна из двух. У обычных родителей может появиться любая мутация. Первая награда за победу гарантирует мутацию, следующие дают её с вероятностью 40%.</p>' +
-        powerKeys.map((x) => '<div class="heredity">' + badge({ power: x }, true) + '</div>').join('') +
-        '<p>Против уязвимого босса атаки наносят на 35% больше урона. Совпадающая с защитой стихия снижает урон на 20%.</p>');
-}
-function matchup(p, q = chapter) {
-    return !p.power ? 0 : elements[q][1] === p.power ? 1 : elements[q][2] === p.power ? -1 : 0;
-}
-function dossier(p) {
-    let e = elements[chapter], v = matchup(p);
-    return ('<div class="dossier" style="--hue:' +
-        e[5] +
-        '"><div class="eyebrow">' +
-        e[0] +
-        ' · ' +
-        bosses[chapter] +
-        '</div><h3>' +
-        e[3] +
-        '</h3><p>' +
-        e[4] +
-        '</p><div class="flex">' +
-        badge({ power: e[1] }) +
-        '<b>+35% урона</b>' +
-        (e[2] ? badge({ power: e[2] }) + '<b>−20%</b>' : '') +
-        '</div><small>' +
-        (v > 0
-            ? 'У твоего спутника преимущество.'
-            : v < 0
-                ? 'Босс устойчив к мутации спутника.'
-                : 'У твоего спутника обычный урон.') +
-        ' При половине HP босс меняет порядок ходов и получает +15% к атаке.</small></div>');
-}
 const realms = ['Ворота изгнанных', 'Собор пустых', 'Трон без солнца', 'Пасть вечности'], bosses = ['Звонарь пепла', 'Пастырь льда', 'Змей скверны', 'Пожиратель звёзд'];
-const dropTier = [0, 0, 1, 1], target = [1, 2, 2, 3], bossArt = [49, 51, 53, 54];
+const bossHealth = [275, 340, 420, 505];
+const dropTier = [0, 0, 1, 2], target = [1, 2, 2, 3], bossArt = [49, 51, 53, 54];
 const tierLabel = (i) => ranks[dropTier[i]];
-let firstPower = true, records = [0, 0, 0, 0], loot = null, echoes = 0;
-let hero = 0, chapter = 0, cleared = 0, run = null, trail = [], advice = false, cache = new Map(), best = 0, feedback = '', motion = false, phase, parents, mode, team = [];
-function resetPlan() {
-    run = null;
-    cache.clear();
-    trail = [];
-    advice = false;
+let db, chapter = 0, view = 'home', practice = false, session = null, model, tier = 0, parents = [], scheme = 0, seal = false, goal = 0, busy = false;
+function player() {
+    return db.list.find((x) => x.uid === db.hero) || db.list[0];
 }
-function resetQuest() {
-    marks = ['', '', '', ''];
-    backlog = [];
-    seals = [0, 0];
-    useSeal = false;
-    availableGenes = [];
-    firstPower = true;
-    records = [0, 0, 0, 0];
-    hero = chapter = cleared = echoes = 0;
-    loot = null;
-    resetPlan();
+function findPet(i) {
+    return [...db.list, ...(db.brood?.children || []), ...db.reserve].find((x) => x.uid === i);
 }
-// Один расчёт для живого похода и для изолированных прогнозов в ковене.
-function rulesFor(current, area, cache) {
-    function fresh() {
-        return {
-            s: 0,
-            alt: 0,
-            ward: 0,
-            last: 0,
-            ail: 0,
-            h: current().v[0],
-            e: 0,
-            k: 0,
-            m: 0,
-            j: 0,
-            r: 0,
-            b: 0,
-        };
-    }
-    const campHP = () => Math.ceil(current().v[0] * 0.38);
-    const coal = () => Math.ceil(current().v[1] * 0.24);
-    function enemy(s) {
-        const q = area(), i = s.s;
-        if (i === 2 && s.alt)
-            return [
-                ['Костяной гонец', 'Ночной ловчий', 'Теневой гончий', 'Бледный лазутчик'][q],
-                [76, 105, 138, 178][q],
-                [17, 22, 28, 37][q],
-                18 + q,
-                [45, 47, 48, 52][q],
-                3,
-            ];
-        if (i === 4)
-            return s.alt
-                ? [
-                    ['Знахарка углей', 'Ледяная вдова', 'Чумной певчий', 'Оракул пустоты'][q],
-                    [88, 115, 146, 190][q],
-                    [18, 24, 31, 40][q],
-                    15 + q,
-                    [13, 23, 34, 44][q],
-                    2,
-                ]
-                : [
-                    ['Рыцарь печи', 'Глыба скорби', 'Могильный князь', 'Титан затмения'][q],
-                    [145, 186, 238, 308][q],
-                    [24, 32, 41, 52][q],
-                    10 + q,
-                    [14, 25, 36, 43][q],
-                    4,
-                ];
-        return i === 0
-            ? [
-                ['Пёс караула', 'Каменный дьякон', 'Осколок ночи', 'Глашатай конца'][q],
-                [82, 110, 155, 210][q],
-                [20, 25, 32, 41][q],
-                11 + q,
-                [46, 55, 57, 59][q],
-                3,
-            ]
-            : i === 2
-                ? [
-                    ['Ткач узилища', 'Бледный исповедник', 'Владыка тумана', 'Бездна в цепях'][q],
-                    [117, 151, 200, 270][q],
-                    [24, 30, 39, 50][q],
-                    13 + q,
-                    [50, 56, 58, 60][q],
-                    5,
-                ]
-                : [
-                    bosses[q],
-                    [196, 280, 380, 510][q],
-                    Math.round([30, 39, 50, 62][q] * (s.ward ? 0.75 : 1)),
-                    14 + q,
-                    bossArt[q],
-                    10,
-                ];
-    }
-    // Порядок приёмов меняется после перехода босса во вторую фазу.
-    const patterns = [
-        [0, 1, 2, 0],
-        [1, 3, 0, 2],
-        [0, 1, 3, 2],
-        [3, 0, 1, 0],
-        [1, 0, 3, 1],
-        [3, 1, 0, 1],
-    ];
-    const bossMoves = [
-        [
-            [0, 4, 1, 2],
-            [4, 1, 2, 0],
-        ],
-        [
-            [3, 4, 0, 1],
-            [1, 4, 3, 0],
-        ],
-        [
-            [4, 0, 3, 1],
-            [0, 4, 1, 3],
-        ],
-        [
-            [3, 1, 4, 0],
-            [4, 1, 3, 1],
-        ],
-    ];
-    const second = (s) => s.s === 5 && s.m * 2 <= enemy(s)[1];
-    function intent(s) {
-        const f = enemy(s), stats = current().v, rage = second(s);
-        let pattern = s.s === 4
-            ? s.alt
-                ? [4, 0, 2, 4]
-                : [3, 1, 0, 1]
-            : s.s === 2 && s.alt
-                ? [0, 0, 2, 1]
-                : s.s === 5
-                    ? bossMoves[area()][+rage]
-                    : patterns[s.s === 0 ? [0, 2, 3, 4][area()] : [1, 3, 4, 5][area()]];
-        let i = pattern[s.j];
-        return [
-            ['Выпад', 'Сокрушение', 'Передышка', 'Каменная кожа', elements[area()][3]][i],
-            i === 2
-                ? 0
-                : Math.max(1, Math.round(f[2] * [1, 1.65, 0, 0.78, 0.85][i] * (rage ? 1.15 : 1)) -
-                    stats[3] -
-                    Math.max(0, stats[2] - f[3])),
-            i,
-        ];
-    }
-    function options(s) {
-        const p = current(), max = p.v[0];
-        if (!s.h || s.s === 6)
-            return [];
-        if (s.m)
-            return combat(s);
-        const path = (title, desc, changes = {}, cost = 0) => ({
-            title,
-            desc,
-            cost,
-            next: { ...s, s: s.s + 1, alt: 0, h: Math.max(0, s.h - cost), ...changes },
-        });
-        function battle(alt, detail) {
-            const next = { ...s, alt, e: Math.max(s.e, p.power === 'pure' ? 1 : 0), last: 0, ail: 0 };
-            const f = enemy(next);
-            next.m = f[1];
-            return { title: f[0], desc: detail + ' · +' + f[5] + (f[5] >= 5 ? ' душ' : ' души'), next };
-        }
-        if (s.s === 0) {
-            const fee = Math.ceil(max * 0.08);
-            return [
-                battle(0, 'Бой за ворота'),
-                path('Старый лаз', 'Без потерь и награды'),
-                path('Вскрыть решётку', '−' + fee + ' HP · +1 душа · 2 силы', { r: s.r + 1, e: 2 }, fee),
-            ];
-        }
-        if (s.s === 1)
-            return [
-                path('Отдых', 'Лечение до +' + campHP() + ' HP', { h: Math.min(max, s.h + campHP()) }),
-                path('Раскалённый уголь', '+' + coal() + ' к атаке до конца', { b: coal() }),
-                path('Ритуал силы', '2 силы и метка', { e: 2, k: 1 }),
-            ];
-        if (s.s === 2)
-            return [
-                battle(0, 'Тяжёлый страж'),
-                battle(1, 'Быстрый дозорный'),
-                path('Подземный ход', 'Без боя · 2 силы', { e: 2 }),
-            ];
-        if (s.s === 3) {
-            const fee = Math.ceil(max * 0.16);
-            return [
-                path('Кровавая дань', '−' + fee + ' HP · +2 души', { r: s.r + 2 }, fee),
-                path('Оберег тишины', '−25% базовой атаки босса', { ward: 1 }),
-                path('Знак охоты', '2 силы и метка', { e: 2, k: 1 }),
-            ];
-        }
-        if (s.s === 4)
-            return [
-                battle(0, 'Кожа и сокрушение'),
-                battle(1, 'Чары стихии'),
-                path('Обойти по карнизу', 'Без боя и награды'),
-            ];
-        return [battle(0, 'Финальный бой')];
-    }
-    // last — приём прошлого хода (1–4), ail — действующий ожог или яд.
-    // Каждый приём наносит урон. Разбиваем атаку на 5 долей, чтобы сдержать размер таблицы.
-    function combat(s) {
-        const p = current(), power = p.power, f = enemy(s), boss = s.s === 5, aff = boss ? matchup(p, area()) : 0;
-        const [, inc, kind] = intent(s), armor = kind === 3, heavy = kind === 1;
-        const unit = Math.max(1, Math.round(((p.v[1] + s.b) * (aff > 0 ? 1.35 : aff < 0 ? 0.8 : 1)) / 5));
-        const poison = power === 'venom' && s.last === 1 ? 2 : 0, mark = s.k ? 2 : 0;
-        const cuts = [], cap = s.e === 2;
-        function add(id, title, units, loss, e, k, note, fee = 0) {
-            if (s.last === id)
-                return;
-            let hit = unit * (units + mark + poison);
-            // При первой попытке перейти через середину шкалы начинается новая фаза.
-            const gate = boss && !second(s) ? Math.floor(f[1] / 2) : 0;
-            let m = Math.max(gate, s.m - hit), entered = gate > 0 && m === gate;
-            let ail = area() === 2 && s.ail ? 1 : 0;
-            const dot = s.ail && id !== 2 ? Math.ceil(f[2] * (area() === 0 ? 0.45 : 0.24)) : 0;
-            if (id === 2)
-                ail = 0;
-            let effect = '';
-            if (kind === 4 && m && id !== 3) {
-                if (area() === 0 && power !== 'ice') {
-                    ail = 1;
-                    effect = 'Ожог';
-                }
-                if (area() === 1 && power !== 'fire') {
-                    e = 0;
-                    effect = 'Заморозка';
-                }
-                if (area() === 2 && power !== 'pure' && id !== 2) {
-                    ail = 1;
-                    effect = 'Отравление';
-                }
-                if (area() === 3) {
-                    k = 0;
-                    e = Math.max(0, e - 1);
-                    effect = 'Потеря метки';
-                }
-            }
-            const paid = fee + (m ? loss + dot : 0), h = Math.max(0, s.h - paid);
-            const next = {
-                ...s,
-                h,
-                e,
-                k,
-                m,
-                alt: m ? s.alt : 0,
-                last: m ? id : 0,
-                ail: m ? ail : 0,
-                j: m && !entered ? (s.j + 1) % 4 : 0,
-                r: s.r + (m ? 0 : f[5]),
-                s: s.s + (m ? 0 : 1),
-            };
-            cuts.push({
-                id,
-                title,
-                paid,
-                next,
-                note: note + (effect ? ' · ' + effect : '') + (!h ? ' · гибель' : entered ? ' · смена фазы' : ''),
-                desc: 'Врагу −' + (s.m - m) + ' · тебе −' + paid + ' HP',
-            });
-        }
-        add(1, 'Удар', (armor ? 2 : 5) + (power === 'fire' && s.k ? 2 : 0), inc, Math.min(2, s.e + 1), 0, power === 'venom' ? 'Яд на следующий ход' : cap ? 'Сила полна' : 'Копит силу');
-        add(2, heavy ? 'Контрудар' : 'Стойка', heavy ? 4 : 2, Math.floor(inc * (heavy ? 0.18 : 0.5) * (power === 'ice' ? 0.7 : 1)), s.e, 1, s.ail || (area() === 2 && kind === 4) ? 'Очищение и метка' : 'Метка на следующий ход');
-        if (s.e)
-            add(3, 'Печать', armor ? 7 : 3, 0, s.e - 1, 0, 'Отменяет ответ и чары');
-        if (cap)
-            add(4, 'Кровавый обет', 12, Math.floor(inc * 0.6), 0, 0, 'Плата ' + Math.ceil(p.v[0] * 0.065) + ' HP', Math.ceil(p.v[0] * 0.065));
-        return cuts;
-    }
-    // Внутри боя нет лечения. Для каждого остатка силы и метки храним минимальные
-    // потери HP до победы. Расчёт не зависит от входных HP: их проверим перед переходом.
-    function losses(s) {
-        let key = [s.s, s.alt, s.s === 5 ? s.ward : 0, s.m, s.e, s.k, s.j, s.b, s.last, s.ail].join(',');
-        if (cache.has(key))
-            return cache.get(key);
-        let v = [Infinity, Infinity, Infinity, Infinity, Infinity, Infinity];
-        for (let a of combat(s)) {
-            let t = a.next;
-            if (!t.m) {
-                let i = t.e * 2 + t.k;
-                v[i] = Math.min(v[i], a.paid);
-            }
-            else {
-                let tail = losses({ ...t, h: 999 });
-                for (let i = 0; i < 6; i++)
-                    v[i] = Math.min(v[i], a.paid + tail[i]);
-            }
-        }
-        cache.set(key, v);
-        return v;
-    }
-    // После костра лечения нет. Для каждого числа дополнительных душ
-    // достаточно хранить минимальную цену в HP, независимо от запаса на входе.
-    function frontier(s) {
-        if (s.s === 6)
-            return [[0, 0]];
-        const key = 'f' + [s.s, s.alt, s.ward, s.e, s.m, s.j, s.b, s.k, s.last, s.ail].join();
-        if (cache.has(key))
-            return cache.get(key);
-        const costs = new Map();
-        function merge(t, paid, gain) {
-            for (const [souls, cost] of frontier(t)) {
-                const n = souls + gain;
-                if (!costs.has(n) || paid + cost < costs.get(n))
-                    costs.set(n, paid + cost);
-            }
-        }
-        if (s.m) {
-            const gain = enemy(s)[5];
-            losses(s).forEach((cost, i) => {
-                if (isFinite(cost))
-                    merge({ ...s, s: s.s + 1, alt: 0, last: 0, ail: 0, m: 0, e: i >> 1, k: i % 2, j: 0 }, cost, gain);
-            });
-        }
-        else
-            for (const a of options({ ...s, h: 999 }))
-                merge(a.next, a.cost || 0, a.next.r - s.r);
-        const result = [...costs].sort((a, b) => b[0] - a[0]);
-        cache.set(key, result);
-        return result;
-    }
-    // Беллман по комнатам: продолжаем только из достижимых состояний после боя.
-    function solve(s) {
-        if (!s.h)
-            return -Infinity;
-        if (s.s === 6)
-            return 1000 * s.r + s.h;
-        if (s.s >= 2) {
-            for (const [reward, cost] of frontier(s))
-                if (cost < s.h)
-                    return 1000 * (s.r + reward) + s.h - cost;
-            return -Infinity;
-        }
-        let key = 'r' + [s.s, s.alt, s.ward, s.h, s.e, s.m, s.j, s.r, s.b, s.k, s.last, s.ail].join(',');
-        if (cache.has(key))
-            return cache.get(key);
-        let v = -Infinity;
-        if (s.m) {
-            losses(s).forEach((cost, i) => {
-                if (cost < s.h)
-                    v = Math.max(v, solve({
-                        ...s,
-                        s: s.s + 1,
-                        alt: 0,
-                        last: 0,
-                        ail: 0,
-                        m: 0,
-                        h: s.h - cost,
-                        e: i >> 1,
-                        k: i % 2,
-                        j: 0,
-                        r: s.r + enemy(s)[5],
-                    }));
-            });
-        }
-        else
-            for (let a of options(s))
-                v = Math.max(v, solve(a.next));
-        cache.set(key, v);
-        return v;
-    }
-    return { fresh, campHP, coal, enemy, second, intent, options, combat, losses, solve };
+const inTier = (t) => db.list.filter((x) => rank(x.n) === t);
+function freshDB() {
+    db = {
+        serial: 1,
+        classStats: true,
+        duskRules: true,
+        tierRules: true,
+        list: [],
+        hero: 1,
+        open: 0,
+        chapter: 0,
+        ash: 0,
+        seals: [0, 0],
+        reserve: [],
+        marks: ['', '', '', ''],
+        records: [0, 0, 0, 0],
+        lessons: {},
+        attempts: [],
+        history: [],
+        journal: [],
+        squad: [],
+        intro: true,
+        trip: null,
+        brood: null,
+        forecasts: {},
+        line: {},
+    };
+    db.list = kinds[0].map(recruit);
+    db.squad = db.list.map((p) => p.uid);
 }
-const { fresh, campHP, coal, enemy, second, intent, options, combat, losses, solve } = rulesFor(() => book[hero], () => chapter, cache);
-function branchHint(s, i) {
-    const plan = itinerary.slice();
-    plan[s.s] = i;
-    const z = trace(s, plan), row = z.rows[0];
-    return ('<small class="cost">' +
-        (row.fight ? 'Потеря от ' + row.min + ' HP · ' : '') +
-        (z.ok ? 'Финиш по плану: ' + (s.r + z.souls) + ' душ · ' + z.end + ' HP' : 'Этот план не пройдёт') +
-        '</small>');
+function recruit(n) {
+    const dna = emptyDNA();
+    dna[[9, 0, 19][n]] = 2;
+    const role = [2, 0, 1][n];
+    return creature(n, profile(role, 0), dna, undefined, role);
 }
-function moveCards(s, moves, now) {
-    const types = ['Удар', 'Стойка', 'Печать', 'Кровавый обет'];
-    return (s.m ? [1, 2, 3, 4] : moves.map((_, i) => i))
-        .map((code) => {
-        let i = s.m ? moves.findIndex((a) => a.id === code) : code, a = moves[i];
-        if (!a)
-            return ('<button disabled class="pick cool"><b>' +
-                types[code - 1] +
-                '</b><small>' +
-                (s.last === code ? 'Восстановление · 1 ход' : 'Нужно силы: ' + (code === 3 ? 1 : 2)) +
-                '</small></button>');
-        let v = advice ? solve(a.next) : 0, good = advice && isFinite(v) && v === now;
-        return btn('act:' + i, '<b>' +
-            (!s.m && itinerary[s.s] === i ? '◆ ' : '') +
-            a.title +
-            '</b>' +
-            (a.note ? '<em>' + a.note + ' · сила ' + s.e + ' → ' + a.next.e + '</em>' : '') +
-            '<small>' +
-            a.desc +
-            '</small>' +
-            (!s.m ? branchHint(s, i) : '') +
-            (advice ? '<small>Итог: ' + value(v) + '</small>' : ''), good ? 'pick best' : 'pick');
-    })
-        .join('');
+function muster() {
+    if (!db.list.length && !db.brood)
+        db.list.push(recruit(0));
+    db.squad = db.squad.filter((i) => db.list.some((x) => x.uid === i));
+    if (!db.squad.length && db.list.length)
+        db.squad.push(db.list[0].uid);
+    db.hero = db.squad[0];
 }
-function incoming(s) {
-    const [title, damage, key] = intent(s), f = enemy(s);
-    const later = { ...s, j: (s.j + 1) % 4 };
-    const tip = [
-        'Удар даст силу. Стойка подготовит метку.',
-        'Контрудар отражает 82% урона. Печать отменит ответ.',
-        'Враг не отвечает. Время накопить силу или потратить её.',
-        'Кожа ослабляет удар, но уязвима к печати.',
-        chapter < 3 && matchup(book[hero]) === 1
-            ? 'Мутация блокирует эффект стихии. Сам удар наносит урон.'
-            : elements[chapter][4],
-    ][key];
-    let statuses = [];
-    if (s.k)
-        statuses.push('Метка: +40% к атаке');
-    if (s.ail)
-        statuses.push((chapter === 0 ? 'Ожог' : 'Яд') +
-            ': −' +
-            Math.ceil(f[2] * (chapter === 0 ? 0.45 : 0.24)) +
-            ' HP · стойка очищает');
-    if (book[hero].power === 'venom' && s.last === 1)
-        statuses.push('Отравлен враг: +40% к атаке');
-    return ('<div class="forecast"><div class="spread"><b>Сейчас · ' +
-        title +
-        ' · ' +
-        damage +
-        ' урона до защиты</b><small>Следом · ' +
-        intent(later)[0] +
-        ' · ' +
-        intent(later)[1] +
-        ' урона</small></div><p>' +
-        tip +
-        '</p>' +
-        (statuses.length ? '<strong>' + statuses.join(' · ') + '</strong>' : '') +
-        '</div>');
+function party() {
+    return db.squad.map(findPet);
 }
-// Награды за комнаты сохраняются сразу. Отмена хода не создаёт вторую награду.
-let backlog = [], wonRooms = new Set(), bossBatch = [], marks = ['', '', '', ''], seals = [0, 0], useSeal = false;
-const letters = 'SABC';
-function grade(optimal, souls, hp, maxHP) {
-    const missed = Math.max(0, Math.floor(optimal / 1000) - souls), lost = Math.max(0, (optimal % 1000) - hp);
-    const penalty = 10 * missed + (100 * lost) / maxHP;
-    const index = optimal === 1000 * souls + hp ? 0 : penalty <= 15 ? 1 : penalty <= 40 ? 2 : 3;
-    return { letter: letters[index], amount: 5 - index, missed, lost, penalty };
+function oath() {
+    if (!db.intro)
+        return;
+    db.intro = false;
+    db.squad = db.list.slice(0, 3).map((p) => p.uid);
+    render();
 }
-function reportCard() {
-    const g = grade(best, run.r, run.h, book[hero].v[0]);
-    const optimal = trail.filter((t) => t.before === t.after).length;
-    return ('<div class="verdict"><div class="seal grade' +
-        g.letter +
-        '">' +
-        g.letter +
-        '</div><div><div class="eyebrow">Беллман · ' +
-        tag(hero) +
-        '</div><h2>' +
-        (g.letter === 'S' ? 'Идеальный поход' : 'Оценка за поход') +
-        '</h2>' +
-        '<p>Оптимальных решений ' +
-        optimal +
-        ' из ' +
-        trail.length +
-        ' · недобор душ ' +
-        g.missed +
-        ' · нехватка HP ' +
-        g.lost +
-        '</p>' +
-        '<small>Твой итог — ' +
-        value(run.r * 1000 + run.h) +
-        '　 /　 Оптимум — ' +
-        value(best) +
-        '</small></div></div>' +
-        '<details><summary>Как получилась оценка? Отклонение ' +
-        Number(g.penalty.toFixed(2)) +
-        '</summary>' +
-        '<p>' +
-        gradeGuide +
-        '</p></details>' +
-        '<div class="spread"><h2>От босса · ' +
-        g.amount +
-        '　 /　 От стражей · ' +
-        (wonRooms.size - 1) +
-        '</h2><span class="eyebrow">Тир ' +
-        tierLabel(chapter) +
-        '</span></div>' +
-        prizeTiles(bossBatch) +
-        (bossBatch.some((x) => x.queued)
-            ? '<small>Места закончились. Лишние существа ждут разбора в крепости.</small>'
-            : '<small>Существа уже в ковене. За повторный вид начисляется 1 пепел.</small>') +
-        (bossBatch.seal
-            ? '<div class="note">За первую победу получена печать ' +
-                ranks[dropTier[chapter]] +
-                ' → ' +
-                ranks[dropTier[chapter] + 1] +
-                '. В ковене можно потратить её при скрещивании, чтобы гарантировать повышение на один тир.</div>'
-            : '') +
-        btn('rewardLab', 'Выбрать родителей в ковене →', 'gold wide'));
+let unit = 0, planning = -1, draft = 0, site = 0, stage = 0;
+function room() {
+    return session.s;
 }
-const gradeGuide = 'S — совпали и души, и HP. За каждую упущенную душу начисляется 10 баллов отклонения, за каждый недостающий процент от максимума HP — 1. Лишние HP не компенсируют души. A — до 15 включительно, B — до 40 включительно, C — больше 40. Награды за S, A, B и C — 5, 4, 3 и 2 существа соответственно. Учитывается итог выбранного спутника, равноценные ходы допустимы.';
-// Разные специализации добычи. За один поход профили не повторяются.
-const profiles = [
-    [104, 40, 15, 4],
-    [116, 26, 13, 10],
-    [112, 28, 18, 5],
-    [136, 32, 11, 5],
-    [108, 36, 12, 8],
-    [112, 26, 17, 7],
-    [132, 26, 11, 9],
-    [116, 36, 14, 4],
-    [112, 32, 14, 6],
+// Для каждого босса очередь фиксируется до первого хода. Нет скрытых бросков в бою.
+const restPercent = 20;
+const restHP = (maxHP) => Math.round((maxHP * restPercent) / 100);
+const attacks = [
+    ['Выпад', 'sword', 26, 'физ.', 'Обычный удар'],
+    ['Сокрушение', 'smash', 68, 'физ.', 'Тяжёлый удар'],
+    ['Испепеление', 'fire', 39, 'огонь', 'Ожог · 6 HP ещё три хода'],
+    ['Заморозка', 'ice', 32, 'лёд', 'Боец пропустит два хода'],
+    ['Заражение', 'toxin', 20, 'яд', 'Через три хода −32 HP'],
+    ['Вампиризм', 'fang', 35, 'физ.', 'Лечится на величину урона'],
+    ['Панцирь', 'shield', 0, 'защита', 'Снижает получаемый урон на 80%'],
+    ['Отражение', 'mirror', 0, 'аура', 'Отражает половину удара'],
+    ['Казнь', 'skull', 22, 'физ.', 'Убивает цель ниже 30% HP'],
+    ['Проклятие', 'moon', 12, 'чары', 'Блок закрыт на следующий ход'],
+    ['Цепи', 'link', 20, 'чары', 'Тот же боец ходит снова'],
+    ['Метка смерти', 'target', 14, 'чары', 'Следующий урон по цели удвоен'],
+    ['Буря', 'storm', 26, 'все', 'Бьёт каждого в отряде'],
+    ['Пробитие', 'pierce', 42, 'физ.', 'Игнорирует броню'],
+    ['Безмолвие', 'eye', 17, 'чары', 'Особенности цели отключены на два хода'],
+    ['Передышка', 'heart', 0, 'отдых', `Восстанавливает ${restPercent}% максимального здоровья`],
 ];
-let availableGenes = [];
-function drawPrize(q, batch = []) {
-    if (practice && run.s === 1)
-        return { n: 1, genes: [136, 26, 11, 9], power: 'ice', q };
-    if (practice && run.s === 3)
-        return { n: 2, genes: [104, 40, 15, 4], power: 'fire', q };
-    const all = species(dropTier[q]), fresh = all.filter((n) => !same(n).length && !batch.some((x) => x.n === n));
-    const pool = fresh.length
-        ? fresh
-        : all.filter((n) => batch.filter((x) => x.n === n).length === Math.floor(batch.length / all.length));
-    if (!availableGenes.length)
-        availableGenes = profiles.slice();
-    const n = pool[rnd(pool.length)], genes = availableGenes
-        .splice(rnd(availableGenes.length), 1)[0]
-        .map((v) => Math.round(v * [1, 1.2, 1.44][rank(n)]));
-    return { q, n, genes, power: firstPower || rnd(100) < 40 ? powerKeys[rnd(powerKeys.length)] : null };
+const scripts = [
+    [0, 2, 6, 9, 1, 15, 12, 8],
+    [3, 7, 10, 1, 3, 13, 15, 12],
+    [4, 5, 11, 12, 4, 9, 8, 5],
+    [14, 7, 11, 10, 13, 12, 6, 1],
+];
+const enemies = ['Пёс караула', 'Каменный дьякон', 'Осколок ночи', 'Глашатай конца'];
+const elites = ['Рыцарь печи', 'Глыба скорби', 'Могильный князь', 'Титан затмения'];
+const arts = [46, 55, 57, 59], eliteArts = [14, 25, 36, 43];
+function encounter(q, type, bonus = 0) {
+    const boss = type === 'boss', hard = type === 'elite', duo = type === 'duo';
+    return {
+        q,
+        boss,
+        bonus,
+        title: boss ? bosses[q] : hard ? elites[q] : duo ? 'Парный дозор' : enemies[q],
+        art: boss ? bossArt[q] : hard ? eliteArts[q] : arts[q],
+        second: duo ? eliteArts[q] : undefined,
+        hp: (boss
+            ? bossHealth
+            : hard
+                ? [185, 218, 253, 290]
+                : duo
+                    ? [164, 190, 220, 252]
+                    : [112, 137, 163, 190])[q],
+        pattern: boss
+            ? scripts[q]
+            : hard
+                ? [6, 1, [2, 3, 4, 14][q], 5, 13, 0]
+                : duo
+                    ? [10, 13, 11, 1, 7, 5]
+                    : [0, [2, 3, 4, 9][q], 1, 15, 0],
+        scale: [1, 1.14, 1.28, 1.45][q] * (boss ? 1 : hard ? 0.94 : duo ? 0.85 : 0.78),
+    };
 }
-function grant(amount) {
-    const batch = [];
-    for (let j = 0; j < amount; j++) {
-        const x = drawPrize(chapter, batch), t = rank(x.n);
-        firstPower = false;
-        if (ids(t).length >= 10) {
-            if (!loot)
-                loot = x;
-            else
-                backlog.push(x);
-            batch.push({ ...x, queued: true });
+const zeros = (team) => team.map(() => 0);
+function battleStart(team, hp = team.map((p) => p.v[0])) {
+    return {
+        turn: 0,
+        hp: hp.slice(),
+        foe: 0,
+        power: Math.min(2, team.filter((p, i) => hp[i] && active(p, 5)).length),
+        cd: 0,
+        last: -1,
+        chain: false,
+        curse: false,
+        used: 0,
+        tired: zeros(team),
+        ice: zeros(team),
+        burn: zeros(team),
+        virus: zeros(team),
+        mark: 0,
+        mute: zeros(team),
+        skin: 0,
+        ghost: 0,
+        poison: 0,
+    };
+}
+const WIN = 100000;
+const actions = ['Удар', 'Блок', 'Кровавый обет', 'Особенность', 'Пропустить'];
+// Номера первых трёх классов сохранены для старых коллекций.
+const classes = [
+    [
+        'Штурмовик',
+        'Рывок',
+        '×1,6 атаки, игнорирует панцирь',
+        '#ffbd6b',
+        'M2 8h6M1 12h4M2 16h3M6 18l6-11 10-4-4 10-11 6M7 17L22 3M5 14l5 5',
+    ],
+    [
+        'Целитель',
+        'Исцеление',
+        'Восстанавливает 30% максимума HP каждому живому бойцу и снимает ожоги. Без удара',
+        '#74e9b0',
+        'M12 21C9 18 2 14 2 8a5 5 0 0 1 10-2A5 5 0 0 1 22 8c0 6-7 10-10 13ZM9 11h6m-3-3v6',
+    ],
+    [
+        'Защитник',
+        'Купол',
+        'Удар ×0,8 и защита всего отряда от ответного удара',
+        '#8bd2ff',
+        'M2 18a10 10 0 0 1 20 0H2ZM12 3v2M3 5l2 2m16-2-2 2M8 12l4-2 4 2-1 3-3 3-3-3Z',
+    ],
+    [
+        'Некромант',
+        'Воскрешение',
+        'Возвращает первого павшего в порядке отряда с 30% HP. Без удара',
+        '#ce9bff',
+        'M7 17a7 7 0 1 1 10 0v5H7ZM9 14h1m4 0h1m-4 8v-3m3 3v-3M12 8V1M9 4l3-3 3 3',
+    ],
+    [
+        'Берсерк',
+        'Ярость',
+        'От ×1 до ×3 атаки. Каждые потерянные 10% HP добавляют ×0,2',
+        '#ff7973',
+        'M3 3l6 4h6l6-4-2 9-7 10-7-10ZM7 11l3 2m7-2-3 2m-2-6-1 3h2l-1 6',
+    ],
+    [
+        'Алхимик',
+        'Отрава',
+        'Удар ×0,8 и 8 урона в каждый из четырёх следующих ходов. Яд не суммируется',
+        '#bada69',
+        'M8 2h8m-6 0v7L3 19q-1 3 2 3h14q3 0 2-3L14 9V2M7 14q3-2 5 0t5 0m-8 4h1m5-1h1',
+    ],
+    [
+        'Хрономант',
+        'Перемотка',
+        'Удар ×1 и снятие усталости со всех, включая себя. Лёд остаётся',
+        '#78eee3',
+        'M6 3h12M6 21h12M7 3v4l10 10v4M17 3v4L7 17v4M3 16Q0 10 4 6M1 6h3v3m17-1q3 6-1 10m3 0h-3v-3',
+    ],
+    [
+        'Инквизитор',
+        'Запрет',
+        'Удар ×0,7 и отмена приёма врага в этот ход, включая панцирь или лечение. Обычный выпад не отменяется',
+        '#f7db86',
+        'M1 12Q12-2 23 12 12 26 1 12ZM8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0ZM3 21 21 3',
+    ],
+];
+const skillName = (p) => classes[skill(p)][1];
+function actionName(p, a) {
+    return a === 3 ? skillName(p) : actions[a];
+}
+function actionHint(p, a) {
+    const row = classes[skill(p)];
+    return [
+        'Атака · +1 сила',
+        'Без урона врагу. Блок на 1 ход, затем 2 хода отдыха',
+        '×2,5 атаки · −2 силы, плата 10% HP',
+        row[0] + ' · ' + row[2] + ' · раз за бой',
+        'Нет готовых бойцов',
+    ][a];
+}
+function rulesFor(team, enemy) {
+    const cache = new Map(), N = team.length;
+    const flags = team.map((p) => features.map((_, j) => active(p, j)));
+    const is = (s, i, k) => !s.mute[i] && flags[i][k];
+    function fresh(hp = team.map((p) => p.v[0])) {
+        return { ...battleStart(team, hp), foe: enemy.hp };
+    }
+    const over = (s) => s.foe <= 0 || s.turn >= enemy.pattern.length || !s.hp.some(Boolean);
+    function reason(s, i, a) {
+        const p = team[i];
+        if (!p || !s.hp[i])
+            return 'Выбыл';
+        if (s.chain && i !== s.last && s.hp[s.last])
+            return 'Цепи';
+        if (is(s, i, 26) && s.hp[i] < 0.3 * p.v[0])
+            return 'Трусость';
+        if (s.ice[i])
+            return 'Заморозка';
+        if (s.tired[i] && !s.chain && s.hp.filter(Boolean).length > 1)
+            return 'Усталость';
+        if (a === 1) {
+            if (s.curse)
+                return 'Проклятие';
+            if (s.cd)
+                return 'Блок через ' + s.cd + ' х.';
+        }
+        if (a === 2) {
+            if (s.power < 2)
+                return 'Нужно 2 силы';
+            if (s.hp[i] <= Math.ceil(p.v[0] * 0.1))
+                return 'Мало HP';
+        }
+        if (a === 3) {
+            if (s.mute[i])
+                return 'Безмолвие';
+            if (skill(p) === 3 && !s.hp.includes(0))
+                return 'Нет павших';
+            if (skill(p) === 7 && enemy.pattern[s.turn] === 0)
+                return 'Обычный выпад';
+            if (s.used & (1 << i))
+                return 'Уже применено';
+        }
+        return '';
+    }
+    // Код приказа: индекс бойца × 4 плюс номер действия. −1 — вынужденный пропуск.
+    function moves(s) {
+        const list = [];
+        if (over(s))
+            return list;
+        for (let i = 0; i < N; i++)
+            if (!reason(s, i, 0))
+                for (let a = 0; a < 4; a++)
+                    if (!reason(s, i, a))
+                        list.push(i * 4 + a);
+        return list.length ? list : [-1];
+    }
+    const actor = (s, c) => (c < 0 ? s.hp.findIndex(Boolean) : c >> 2);
+    const base = (t) => Math.round(attacks[enemy.pattern[t]][2] * enemy.scale);
+    function step(s, c) {
+        const i = actor(s, c), p = team[i], a = c < 0 ? 4 : c % 4, k = enemy.pattern[s.turn], mask = 1 << i;
+        const dec = (x) => Math.max(0, x - 1);
+        const x = {
+            ...s,
+            turn: s.turn + 1,
+            hp: s.hp.slice(),
+            cd: dec(s.cd),
+            last: c < 0 ? -1 : i,
+            chain: false,
+            curse: false,
+            tired: s.tired.map(dec),
+            ice: s.ice.map(dec),
+            burn: s.burn.map(dec),
+            virus: s.virus.map(dec),
+            mute: s.mute.map(dec),
+            poison: dec(s.poison),
+        };
+        const has = (j) => is(s, i, j), spec = a === 3 ? skill(p) : -1;
+        const fee = a === 2 ? Math.ceil(p.v[0] * 0.1) : 0;
+        x.hp[i] -= fee;
+        const heal = (j, h) => {
+            if (x.hp[j] && !is(s, j, 24))
+                x.hp[j] = Math.min(team[j].v[0], x.hp[j] + h);
+        };
+        if (c >= 0) {
+            if (has(20) && s.last !== i) {
+                x.burn[i] = 0;
+                x.virus[i] = 0;
+            }
+            x.tired[i] = has(23) ? 2 : has(16) && s.last !== i ? 0 : 1;
+            if (a === 0 && !(has(8) && !s.turn))
+                x.power = Math.min(2, s.power + 1);
+            if (a === 1) {
+                x.cd = has(17) ? 1 : 2;
+                if (has(19))
+                    team.forEach((_, j) => {
+                        if (j !== i)
+                            heal(j, 16);
+                    });
+            }
+            if (a === 2)
+                x.power = 0;
+            if (a === 3)
+                x.used |= mask;
+            if (spec === 3) {
+                const j = s.hp.indexOf(0);
+                if (j >= 0) {
+                    x.hp[j] = Math.ceil(team[j].v[0] * 0.3);
+                    x.tired[j] = x.ice[j] = x.burn[j] = x.virus[j] = x.mute[j] = 0;
+                    x.mark &= ~(1 << j);
+                }
+            }
+            if (spec === 6)
+                x.tired.fill(0);
+            if (spec === 1)
+                team.forEach((ally, j) => {
+                    if (!s.hp[j])
+                        return;
+                    heal(j, Math.ceil(ally.v[0] * 0.3));
+                    x.burn[j] = 0;
+                });
+        }
+        const factor = a === 0
+            ? 1
+            : a === 2
+                ? 2.5
+                : a !== 3
+                    ? 0
+                    : [1.6, 0, 0.8, 0, 3 - (2 * s.hp[i]) / p.v[0], 0.8, 1, 0.7][spec];
+        const penalty = k === 6 && !has(12) && spec !== 0 && spec !== 7 ? 0.2 : 1;
+        const damage = Math.round((p.v[1] + enemy.bonus) *
+            factor *
+            penalty *
+            (has(30) && s.hp[i] < p.v[0] * 0.5 ? 0.6 : 1) *
+            (has(29) && s.turn === 0 ? 1.35 : 1) *
+            (has(13) && s.hp[i] < 0.3 * p.v[0] ? 2 : 1) *
+            (has(14) && s.foe < 0.35 * enemy.hp ? 1.5 : 1) *
+            (enemy.boss && has(enemy.q) ? 1.15 : 1));
+        const hit = Math.min(s.foe, damage + (s.poison ? 8 : 0));
+        x.foe -= hit;
+        if (damage && has(3))
+            x.poison = Math.max(2, x.poison);
+        if (spec === 5)
+            x.poison = 4;
+        if (has(11))
+            heal(i, Math.floor(hit * 0.2));
+        const firstHp = x.hp.slice();
+        function hurt(j, v) {
+            if (v <= 0 || !x.hp[j])
+                return 0;
+            const b = 1 << j, start = x.hp[j];
+            if (s.mark & b) {
+                v *= 2;
+                x.mark &= ~b;
+            }
+            x.hp[j] = Math.max(0, start - v);
+            if (!x.hp[j] && is(s, j, 10) && !(s.ghost & b)) {
+                x.hp[j] = 1;
+                x.ghost |= b;
+            }
+            if (!x.hp[j] && is(s, j, 21))
+                team.forEach((_, l) => heal(l, 26));
+            return start - x.hp[j];
+        }
+        const physical = [0, 1, 5, 8, 12, 13].includes(k), magical = [2, 3, 4].includes(k);
+        const block = spec === 2 || (a === 1 && (physical || (magical && has(6))));
+        const immune = (k === 2 && has(0)) ||
+            (k === 3 && has(1)) ||
+            (k === 4 && has(2)) ||
+            (k === 10 && has(18)) ||
+            (k === 7 && has(15));
+        if (x.foe > 0) {
+            if (spec !== 7) {
+                if (k === 15)
+                    x.foe = Math.min(enemy.hp, x.foe + restHP(enemy.hp));
+                for (let j = 0; j < N; j++) {
+                    if (!x.hp[j] || spec === 2 || ((j !== i || block || immune) && !(k === 12 && j !== i)))
+                        continue;
+                    const unit = team[j], bit = 1 << j;
+                    let amount = base(s.turn);
+                    if (physical) {
+                        amount = Math.max(1, amount - (k === 13 ? 0 : unit.v[3]) - Math.max(0, unit.v[2] - 12 - enemy.q));
+                        if (is(s, j, 7))
+                            amount = Math.ceil(amount * 1.2);
+                        if (is(s, j, 9) && !(s.skin & bit)) {
+                            amount = Math.ceil(amount * 0.3);
+                            x.skin |= bit;
+                        }
+                    }
+                    if (k === 12 && is(s, j, 27))
+                        amount = Math.ceil(amount * 0.5);
+                    if (k === 13 && is(s, j, 28))
+                        amount = Math.ceil(amount * 0.5);
+                    if (k === 3 && is(s, j, 31))
+                        amount *= 2;
+                    if (k === 2 && is(s, j, 22))
+                        amount *= 2;
+                    if (k === 7)
+                        amount = Math.ceil(damage / 2);
+                    if (k === 8 && x.hp[j] < unit.v[0] * 0.3)
+                        amount = x.hp[j];
+                    const lost = hurt(j, amount);
+                    if (k === 5)
+                        x.foe = Math.min(enemy.hp, x.foe + lost);
+                    if (!x.hp[j])
+                        continue;
+                    if (k === 2)
+                        x.burn[j] = 3;
+                    if (k === 3)
+                        x.ice[j] = is(s, j, 31) ? 3 : 2;
+                    if (k === 4)
+                        x.virus[j] = 3;
+                    if (k === 9)
+                        x.curse = true;
+                    if (k === 10)
+                        x.chain = true;
+                    if (k === 11)
+                        x.mark |= bit;
+                    if (k === 14)
+                        x.mute[j] = is(s, j, 32) ? 4 : 2;
+                }
+            }
+            for (let j = 0; j < N; j++) {
+                if (j === i && has(20) && s.last !== i && c >= 0)
+                    continue;
+                hurt(j, Math.ceil(((s.burn[j] && spec !== 1 ? 6 : 0) + (s.virus[j] === 1 ? 32 : 0)) * (is(s, j, 25) ? 1.3 : 1)));
+            }
+        }
+        return { cancelled: spec === 7, next: x, hit, firstHp, block, immune, fee };
+    }
+    // Лексикографический приоритет: победа, выжившие, HP, более ранний финиш.
+    function value(s) {
+        if (s.foe || !s.hp.some(Boolean))
+            return 0;
+        return WIN + s.hp.filter(Boolean).length * 20000 + sum(s.hp) * 10 + 9 - s.turn;
+    }
+    function solve(s) {
+        if (over(s))
+            return value(s);
+        const key = [
+            s.turn,
+            s.foe,
+            s.power,
+            s.cd,
+            s.last,
+            +s.chain,
+            +s.curse,
+            s.used,
+            s.mark,
+            s.skin,
+            s.ghost,
+            s.poison,
+            ...s.hp,
+            ...s.tired,
+            ...s.ice,
+            ...s.burn,
+            ...s.virus,
+            ...s.mute,
+        ].join(',');
+        if (cache.has(key))
+            return cache.get(key);
+        let best = 0;
+        for (const code of moves(s))
+            best = Math.max(best, solve(step(s, code).next));
+        cache.set(key, best);
+        return best;
+    }
+    function path(start, greedy = false) {
+        let s = start;
+        const route = [];
+        while (!over(s)) {
+            let id = -1, best = -Infinity;
+            for (const c of moves(s)) {
+                const x = step(s, c).next;
+                const rating = greedy ? s.foe - x.foe + sum(x.hp) - sum(s.hp) : solve(x);
+                if (rating > best) {
+                    best = rating;
+                    id = c;
+                }
+            }
+            route.push(id);
+            s = step(s, id).next;
+        }
+        return { route, v: value(s) };
+    }
+    return { fresh, moves, reason, step, over, solve, path, actor, base, value };
+}
+function specialCast(p, s, a) {
+    const role = skill(p);
+    const banner = (el, label) => {
+        if (el)
+            el.insertAdjacentHTML('beforeend', `<span class="casting spell${role}">${classIcon(p)}<b>${label}</b></span>`);
+    };
+    const labels = [
+        'Рывок',
+        'Исцеление',
+        'Купол',
+        'Возвращение',
+        'Ярость',
+        'Яд · 4 хода',
+        'Без усталости',
+        'Запрет',
+    ];
+    if ([0, 4, 5, 7].includes(role))
+        banner(document.querySelector('.arena .fighter:last-child'), labels[role]);
+    else
+        s.hp.forEach((v, j) => {
+            if (role === 3 ? v || !a.firstHp[j] : !v)
+                return;
+            const gain = a.firstHp[j] - v;
+            const text = gain
+                ? '+' + gain + ' HP'
+                : role === 1
+                    ? active(session.team[j], 24) && !s.mute[j]
+                        ? 'Нет лечения'
+                        : 'Полное HP'
+                    : labels[role];
+            banner(document.querySelector('[data-do="unit:' + j + '"]'), text);
+        });
+}
+function bar(n, max) {
+    return `<div class="bar"><i style="width:${(100 * n) / max}%"></i><b>${n} / ${max} HP</b></div>`;
+}
+// Символы приёмов встроены в страницу и работают без сети.
+function glyph(action) {
+    const symbols = [
+        '',
+        '<path d="M7 25 24 6l9-2-2 9-19 17M5 22l11 11M5 34l5-6M15 22 28 9"/>',
+        '<path d="M19 3 33 8v9q0 11-14 18Q5 28 5 17V8Z"/><path d="M19 8v21M10 13l9-3 9 3"/>',
+        '<circle cx="19" cy="19" r="15"/><path d="m19 5 9 14-9 14-9-14Z M5 19h28"/><circle cx="19" cy="19" r="3"/>',
+        '<path d="M19 3C15 12 7 17 7 24a12 12 0 0 0 24 0C31 17 23 12 19 3Z M12 24q1 6 6 6 M19 15v9 M15 20h8"/>',
+    ];
+    return `<svg class="symbol" viewBox="0 0 38 38" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${symbols[action]}</svg>`;
+}
+const waitBeat = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
+// Модель считает обе части хода вместе. Отображаем их по очереди, без второго расчёта урона.
+async function playTurn(i) {
+    if (busy || view !== 'road')
+        return;
+    const s = room();
+    if (!model.moves(s).includes(i))
+        return;
+    const u = model.actor(s, i), p = session.team[u], a = model.step(s, i), x = a.next, f = session.enemy;
+    const action = i < 0 ? 4 : i % 4, kind = f.pattern[s.turn], move = a.cancelled ? 'Приём отменён' : attacks[kind][0];
+    const foeBefore = foeView(f, s);
+    const left = document.querySelector('.fighter'), right = document.querySelector('.fighter:last-child');
+    const center = document.querySelector('.arena .center');
+    const lowMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const beat = (ms) => waitBeat(lowMotion ? ms * 0.38 : ms);
+    const arena = center.parentElement;
+    const gap = right.getBoundingClientRect().left - left.getBoundingClientRect().left;
+    const reach = gap - left.querySelector('.pet').getBoundingClientRect().height * 0.74;
+    left.style.setProperty('--reach', reach + 'px');
+    right.style.setProperty('--reach', -reach + 'px');
+    arena.classList.add('inTurn');
+    const title = (actor, label, sub = '') => {
+        center.innerHTML = `<small>${actor}</small><h2>${label}</h2><p>${sub}</p>`;
+    };
+    const impact = (side, hp, max, text, style) => {
+        side.querySelector('.bar').outerHTML = bar(hp, max);
+        side.classList.add(style);
+        if (!lowMotion && (style === 'wound' || style === 'safe')) {
+            const sparkColor = style === 'safe'
+                ? '#9aeaff'
+                : side === right
+                    ? '#ffcd6a'
+                    : kind === 4
+                        ? elements[chapter][5]
+                        : '#ff735b';
+            side.style.setProperty('--hit', sparkColor);
+            const burst = document.createElement('div');
+            burst.className = 'burst';
+            burst.setAttribute('aria-hidden', 'true');
+            for (let j = 0; j < 14; j++) {
+                const ray = document.createElement('i');
+                ray.style.transform = 'rotate(' + (j * 360) / 14 + 'deg)';
+                ray.style.width = (j % 2 ? 54 : 88) + 'px';
+                burst.append(ray);
+            }
+            side.append(burst);
+        }
+        const n = document.createElement('span');
+        n.className = 'float ' + style;
+        n.textContent = text;
+        side.append(n);
+    };
+    const app = id('app');
+    busy = true;
+    app.setAttribute('aria-busy', 'true');
+    app.querySelectorAll('button').forEach((el) => (el.disabled = true));
+    try {
+        const fee = a.fee || 0, life = a.firstHp[u];
+        const chosen = app.querySelector('[data-do="act:' + i + '"]');
+        chosen.classList.add('playing');
+        title('Твой ход', actionName(p, action));
+        if (action === 3)
+            specialCast(p, s, a);
+        if (action !== 3 || ![1, 3].includes(skill(p)))
+            left.classList.add('cast', 'cast' + (action === 1 ? 2 : 1));
+        await beat(450);
+        if (a.hit)
+            impact(right, Math.max(0, foeBefore.hp - a.hit), foeBefore.max, '−' + a.hit, 'wound');
+        if (life > s.hp[u])
+            impact(left, life, p.v[0], '+' + (life - s.hp[u]), 'safe');
+        if (fee)
+            impact(left, life, p.v[0], '−' + fee, 'price');
+        if (!x.foe || !life) {
+            title('Бой окончен', 'Победа');
+            if (!x.foe)
+                right.classList.add('fallen');
+            await beat(950);
         }
         else {
-            const p = creature(x.n, x.genes, null, x.power);
-            p.chest = true;
-            const dupe = !!same(x.n).length;
-            if (dupe)
-                echoes++;
-            storePet(p);
-            batch.push({ ...x, dupe });
-        }
-    }
-    return batch;
-}
-function prizeTiles(batch) {
-    return ('<div class="prizes">' +
-        batch
-            .map((x, j) => '<div class="prize" style="--delay:' +
-            j * 90 +
-            'ms">' +
-            pet(x.n) +
-            '<b>' +
-            names[x.n] +
-            '</b>' +
-            badge(x) +
-            '<small>' +
-            genome(creature(x.n, x.genes, null, x.power).v) +
-            '</small><small>' +
-            (x.queued ? 'В резерве' : x.dupe ? '+1 пепел' : 'Новый вид') +
-            '</small></div>')
-            .join('') +
-        '</div>');
-}
-function chest() {
-    if (!loot)
-        return '';
-    return ('<div class="chestbox"><div><h3>Ожидают места · ' +
-        (1 + backlog.length) +
-        '</h3><small>' +
-        names[loot.n] +
-        ' · тир ' +
-        ranks[rank(loot.n)] +
-        ' · можно заменить существо или получить пепел</small></div>' +
-        btn('roll', 'Разобрать награды', 'gold') +
-        '</div>');
-}
-function roll() {
-    if (!loot)
-        return;
-    if (!loot.genes)
-        loot.genes = [5, 5, 5, 5];
-    if (loot.power === undefined)
-        loot.power = firstPower ? powerKeys[rnd(powerKeys.length)] : null;
-    pending = creature(loot.n, loot.genes, null, loot.power);
-    pending.chest = true;
-    collect();
-}
-function nextLoot() {
-    loot = backlog.shift() || null;
-    pending = null;
-    save();
-    render();
-}
-function lootBreeding(i) {
-    useSeal = false;
-    phase = 'lab';
-    tier = rank(book[i].n);
-    parents = [i];
-    id('modal').close();
-    render();
-    topView();
-}
-function steer() {
-    if (echoes < 2 || !pending?.origin)
-        return;
-    popup('<h2>Выбери вид · 2 пепла</h2><p>Тир уже выпал. Смена облика не влияет на характеристики. Пепел спишется при сохранении.</p><div class="catalog">' +
-        species(rank(pending.n))
-            .map((n) => btn('shape:' + n, pet(n) +
-            names[n] +
-            '<small>' +
-            gift(n) +
-            ' · ' +
-            rating(creature(n, pending.g, null, pending.power)) +
-            '</small>'))
-            .join('') +
-        '</div>' +
-        btn('backChild', 'Назад к потомку', 'wide'));
-}
-function shape(n) {
-    if (!pending?.origin || echoes < 2 || rank(n) !== rank(pending.n))
-        return;
-    let o = pending.origin;
-    o.price = n === o.original ? 0 : 2;
-    pending = creature(n, pending.g.slice(), o);
-    childView();
-}
-function value(v) {
-    return isFinite(v) ? Math.floor(v / 1000) + ' душ · ' + (v % 1000) + ' HP' : 'Нет пути к победе';
-}
-let itinerary, editing, quiz, variants;
-const rooms = ['Ворота', 'Костёр', 'Темница', 'Алтарь', 'Бастион', 'Колокольня'];
-const entry = (s) => (!s.m && s.s !== 1 ? options({ ...s, h: 1 })[0].next : s);
-const least = (s) => Math.min(...losses(entry(s)));
-// Для фиксированного плана идём с конца. На выходе из боя возможны
-// шесть сочетаний силы и метки. Дешевейшая победа не всегда выгодна дальше.
-function trace(start, plan = itinerary) {
-    const memo = new Map(), max = book[hero].v[0];
-    function back(s) {
-        if (s.s === 6)
-            return { need: 1, rows: [], souls: 0, finish: s.h };
-        const key = [s.s, s.alt, s.ward, s.e, s.k, s.b, s.h].join('/');
-        if (memo.has(key))
-            return memo.get(key);
-        const index = s.m ? 0 : plan[s.s], choice = s.m ? null : options({ ...s, h: 1 })[index];
-        const a = choice ? choice.next : s, fight = !!a.m, heal = s.s === 1 && !index ? campHP() : 0;
-        let bestRow;
-        function consider(t, cost) {
-            t = { ...t, h: s.h <= 0 ? 0 : Math.max(0, Math.min(max, s.h + heal - cost)) };
-            const tail = back(t), need = heal ? Math.max(1, tail.need - heal) : cost + tail.need;
-            const row = {
-                s,
-                index,
-                cost,
-                heal,
-                battle: fight ? a : null,
-                after: tail.need,
-                need,
-                t,
-                fight,
-                min: fight ? least(a) : 0,
-            };
-            // При полном лечении часть HP теряется. Приоритет у запаса на финише.
-            const weight = -tail.finish * 100000 + need + 10000 * (tail.blocked || tail.need > max ? 1 : 0);
-            if (!bestRow ||
-                weight < bestRow.weight ||
-                (weight === bestRow.weight && cost < bestRow.rows[0].cost))
-                bestRow = {
-                    weight,
-                    finish: tail.finish,
-                    blocked: tail.blocked || tail.need > max,
-                    need,
-                    rows: [row, ...tail.rows],
-                    souls: tail.souls + (fight ? enemy(a)[5] : a.r - s.r),
-                };
-        }
-        if (!fight)
-            consider(a, choice.cost || 0);
-        else
-            losses(a).forEach((cost, i) => {
-                if (isFinite(cost))
-                    consider({
-                        ...a,
-                        s: s.s + 1,
-                        alt: 0,
-                        m: 0,
-                        j: 0,
-                        last: 0,
-                        ail: 0,
-                        e: i >> 1,
-                        k: i % 2,
-                        r: s.r + enemy(a)[5],
-                    }, cost);
+            await beat(660);
+            // Тряска и замах управляют одной трансформацией. Завершаем реакцию до ответа.
+            right.classList.remove('wound');
+            left.classList.remove('cast', 'cast' + (action === 1 ? 2 : 1));
+            arena.classList.add('enemyTurn');
+            const recovered = kind === 15 ? x.foe - (s.foe - a.hit) : 0;
+            const blocked = a.block || a.immune;
+            title('Ход противника', move, a.cancelled
+                ? 'Запрет'
+                : blocked
+                    ? 'Защита'
+                    : kind === 15
+                        ? '+' + recovered + ' HP'
+                        : 'Урон до защиты · ' + model.base(s.turn));
+            if (!a.cancelled && kind !== 15 && kind !== 6) {
+                right.style.setProperty('--aura', kind === 4 ? elements[chapter][5] : kind === 1 ? '#ff433b' : '#ff8849');
+                right.classList.add('retaliate');
+            }
+            if (blocked)
+                left.insertAdjacentHTML('beforeend', '<div class="ward">' + glyph(2) + '</div>');
+            await beat(kind === 15 ? 470 : 720);
+            if (recovered > 0)
+                impact(right, x.foe, f.hp, '+' + recovered + ' HP', 'safe');
+            const loss = life - x.hp[u];
+            impact(left, x.hp[u], p.v[0], loss
+                ? (loss < 0 ? '+' : '−') + Math.abs(loss)
+                : blocked
+                    ? 'Блок'
+                    : kind === 15
+                        ? 'Передышка'
+                        : 'Без урона', loss ? 'wound' : 'safe');
+            if (kind !== 15 && x.hp[u])
+                title('Ход противника', move, loss
+                    ? (loss < 0 ? '+' : '−') + Math.abs(loss) + ' HP'
+                    : blocked
+                        ? 'Заблокировано'
+                        : 'Нет урона');
+            x.hp.forEach((hp, j) => {
+                if (!hp && s.hp[j])
+                    app.querySelector('[data-do="unit:' + j + '"]')?.classList.add('knocked');
             });
-        memo.set(key, bestRow);
-        return bestRow;
+            if (!x.hp[u])
+                left.classList.add('fallen');
+            if (x.turn >= f.pattern.length)
+                title('Катаклизм', 'Время вышло');
+            else if (!x.hp[u])
+                title('Итог хода', 'Боец выбыл');
+            await beat(910);
+        }
     }
-    const result = back(start);
-    let hp = start.h;
-    for (const row of result.rows) {
-        row.hp = hp;
-        hp = hp <= 0 ? 0 : Math.min(max, hp + row.heal - row.cost);
-        row.left = Math.max(0, hp);
+    finally {
+        busy = false;
+        app.removeAttribute('aria-busy');
+        if (view === 'road' && room() === s)
+            act(i);
     }
-    return { ...result, ok: hp > 0, end: Math.max(0, hp) };
 }
-const supply = (t) => 'Сила ' +
-    t.e +
-    (t.ward ? ' · оберег' : '') +
-    (t.k ? ' · метка' : '') +
-    (t.b ? ' · атака +' + t.b : '');
-function routeHint(s) {
-    const z = trace(s), r = z.rows[0], margin = s.h - z.need;
-    return ('<div class="budget">' +
-        (z.ok
-            ? 'Допустимая потеря сверх плана сейчас · <b>' + margin + ' HP</b>'
-            : z.blocked
-                ? 'Для одной из комнат нужно больше HP, чем есть у спутника даже при полном здоровье.'
-                : 'По плану не хватает <b>' + -margin + ' HP</b>') +
-        (r.fight
-            ? '<br>До конца боя минимум ' +
-                r.min +
-                ' HP. По плану потратишь ' +
-                r.cost +
-                ' HP и выйдешь с ' +
-                r.t.e +
-                ' ед. силы' +
-                (r.t.k ? ' и меткой' : '') +
-                '.'
-            : '') +
-        '</div>');
+const paths = {
+    heart: 'M12 21 3 12C-2 5 7 0 12 7c5-7 14-2 9 5Z M5 12h4l2-4 2 8 2-4h4',
+    soul: 'M12 2C14 9 21 8 19 16a7 7 0 0 1-14-2Q5 9 8 8l1 4Z M12 13q6 6 0 8-6-2 0-8',
+    ash: 'M3 19 9 13l3 2 3-4 6 8ZM8 10l2-3m4 0 2-4M5 6l1-2m13 7 1-2',
+    sword: 'M4 20 19 5l2-2-1 6-10 10M5 13l6 6M3 19l2 2',
+    shield: 'M12 2 21 6v5q0 7-9 11Q3 18 3 11V6Z M12 5v13M7 9h10',
+    wing: 'M3 20Q0 6 21 3l-5 5h-5l7 1-5 4H8l4 2-4 3H5Z',
+    bolt: 'M14 2 4 14h7l-1 8 10-13h-7Z',
+    seal: 'M12 2 21 8l-3 12H6L3 8ZM7 14l5-6 5 6M12 8v10',
+    eye: 'M1 12Q12-2 23 12 12 26 1 12ZM8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0',
+    gene: 'M6 2c0 12 12 8 12 20M18 2c0 12-12 8-12 20M7 5h10M9 9h6M9 15h6M7 19h10',
+    fire: 'M12 2c1 7-8 7-8 13a8 8 0 0 0 16 0q0-5-3-7l-2 4ZM12 14q-6 6 0 8 6-2 0-8',
+    ice: 'M12 1v22M3 7l18 10M3 17 21 7M8 3l4 4 4-4M8 21l4-4 4 4M3 11l4-2-1-4M18 19l-1-4 4-2M3 13l4 2-1 4M18 5l-1 4 4 2',
+    toxin: 'M8 3h8M10 3v7L3 20q9 3 18 0l-7-10V3M7 15h10m-5 3h1',
+    fang: 'M4 5q8 6 16 0l-4 15-3-10h-2L8 20Z',
+    smash: 'M5 5l4-3 12 10-4 5ZM11 11l-9 9 3 2 9-9M4 9l-2 2m15 8-2 2',
+    mirror: 'M12 2 20 12 12 22 4 12ZM10 13l5-5m-4 8 4-4',
+    skull: 'M7 16Q2 15 3 10a9 8 0 0 1 18 0q1 5-4 6v5H7ZM7 10l3 2H7Zm10 0-3 2h3ZM10 18v3m4-3v3',
+    moon: 'M18 3A10 10 0 1 0 21 17 10 10 0 0 1 18 3ZM16 9h6m-3-3v6',
+    link: 'M10 7l3-3a5 5 0 0 1 7 7l-3 3M7 10l-3 3a5 5 0 0 0 7 7l3-3M8 16l8-8',
+    target: 'M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0M12 1v7m0 8v7M1 12h7m8 0h7',
+    storm: 'M3 7h12Q21 7 18 3M2 12h18q4 0 2-4M6 17h9q5 1 0 5',
+    pierce: 'M3 21 21 3l-3 8-2-3-4-1ZM6 4l4 4m6 6 4 4M3 8l3 3m7 7 3 3',
+    chest: 'M2 10q0-6 5-6h10q5 0 5 6v10H2ZM2 11h20M10 10h4v5h-4ZM6 5v15M18 5v15',
+    camp: 'M2 20 14 3M22 20 10 3M12 12l6 8H6ZM2 20h20',
+    crown: 'M3 6l5 4 4-7 4 7 5-4-3 12H6ZM6 21h12',
+    gate: 'M3 21V4h4v4h3V4h4v4h3V4h4v17h-6v-6a3 3 0 0 0-6 0v6Z',
+    drop: 'M12 2Q5 12 5 15a7 7 0 0 0 14 0Q19 11 12 2ZM8 15q0 3 3 3',
+    star: 'M12 1l3 8 8 3-8 3-3 8-3-8-8-3 8-3Z',
+    hide: 'M3 3l18 18M4 9l-2 3q6 8 13 6M9 6q7-2 13 6l-3 3',
+    bell: 'M3 18h18q-3-2-3-8a6 6 0 0 0-12 0q0 6-3 8M10 21h4M12 2v2',
+    bone: 'M6 3a2 2 0 1 0-3 3q-1 4 4 3l8 8q-1 5 3 4a2 2 0 1 0 3-3q1-4-4-3L9 7q1-5-3-4Z',
+    leaf: 'M4 21 15 10M6 19Q1 8 21 3 19 23 6 19ZM10 15l6 1',
+    cross: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z',
+    hour: 'M5 3h14M5 21h14M7 3q0 7 5 9-5 3-5 9M17 3q0 7-5 9 5 3 5 9',
+    chain: 'M5 5l14 14M17 3l4 4-5 5-4-4ZM7 21l-4-4 5-5 4 4Z',
+};
+const guides = {
+    heart: 'Здоровье · при нуле боец выбывает до воскрешения или конца похода',
+    sword: 'Атака · основа урона',
+    wing: 'Скорость · каждый пункт сверх скорости врага снижает физический урон на 1',
+    shield: 'Броня · снижает физический урон',
+    bolt: 'Сила отряда · два заряда нужны для обета',
+    soul: 'Души · результат похода. Сохрани их, выйдя живым или победив босса',
+    ash: 'Пепел · плата за анализ и гадание. Дают за дубликаты и оценки S или A',
+    gene: 'Гены · потомок получает по одной копии от каждого родителя',
+    seal: 'Печать · гарантирует повышение тира при скрещивании пары одного тира',
+};
+const colors = {
+    heart: '#ff948f',
+    sword: '#efc28b',
+    wing: '#9cd8d7',
+    shield: '#a3b8fb',
+    bolt: '#ffdc73',
+    eye: '#cfafff',
+    soul: '#80ece2',
+    ash: '#ffad75',
+    seal: '#eac879',
+    gene: '#bbd790',
+    fire: '#ff8349',
+    ice: '#83dcff',
+    toxin: '#b4e470',
+    drop: '#ff7481',
+};
+function icon(k, tip = '', color = '') {
+    const label = tip || guides[k] || '';
+    return `<svg class="sig" ${label ? 'data-tip="' + label + '" aria-label="' + label + '" tabindex="0"' : ''} style="color:${color || colors[k] || 'currentColor'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[k] || paths.star}"/></svg>`;
 }
-let pinned = null;
-function compareRoutes(z, result) {
-    if (!pinned)
+const geneIcons = [
+    'fire',
+    'ice',
+    'toxin',
+    'fang',
+    'heart',
+    'bolt',
+    'shield',
+    'bone',
+    'moon',
+    'gate',
+    'hide',
+    'drop',
+    'smash',
+    'sword',
+    'skull',
+    'mirror',
+    'wing',
+    'hour',
+    'chain',
+    'cross',
+    'leaf',
+    'bell',
+    'fire',
+    'hour',
+    'fang',
+    'drop',
+    'eye',
+    'storm',
+    'shield',
+    'sword',
+    'drop',
+    'ice',
+    'moon',
+];
+const statIcons = ['heart', 'sword', 'wing', 'shield'];
+function badge(i, hidden = false) {
+    const color = hidden
+        ? '#c3afdc'
+        : flaw(i)
+            ? '#ff888e'
+            : ['#ff9b60', '#82dcff', '#b3dc72', '#9beaaf', '#ff9fb8', '#ffd375', '#a4bcff'][i % 7];
+    return `<span class="trait" style="color:${color}" tabindex="0" data-tip="${hidden ? 'Скрытый признак · ' : ''}${effects[i]}">${icon(geneIcons[i], features[i] + ' · ' + effects[i], color)}${features[i]}${hidden ? ' ◇' : ''}</span>`;
+}
+function classIcon(p) {
+    const [name, move, desc, color, path] = classes[skill(p)];
+    return `<svg class="sig roleSig" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="color:${color}" data-tip="${name} · ${move} · ${desc}" aria-label="${name}"><path d="${path}"/></svg>`;
+}
+function classLabel(p, full = false) {
+    const [name, move, , color] = classes[skill(p)];
+    return `<span class="roleLabel" style="color:${color}" data-tip="${actionHint(p, 3)}">${classIcon(p)} ${name}${full ? ' · ' + move : ''}</span>`;
+}
+function classBook(t) {
+    const weights = roleWeights[t];
+    const cards = weights
+        .map((w, role) => {
+        if (!w)
+            return '';
+        const [name, move, desc, color] = classes[role];
+        const odds = ((100 * w) / sum(weights)).toLocaleString('ru-RU', { maximumFractionDigits: 2 });
+        return `<article style="border-color:${color}"><div>${classIcon({ skill: role })}</div><div><strong style="color:${color}">${name} · ${move}</strong>　<small>${minimumTier(role) === 2 ? 'Ультраредкий · ' : ''}${odds}%</small><br>${desc}${stats({ v: profile(role, t) })}</div></article>`;
+    })
+        .join('');
+    popup(`<div class="line"><h2>Классы</h2>${ranks.map((r, j) => btn('bookTier:' + j, 'Тир ' + r + ' · ' + roleWeights[j].filter(Boolean).length, t === j ? 'on' : '')).join('')}</div>
+ <p>Шанс на одно существо из награды и базовые характеристики тира. Скрещивание сохраняет класс родителей.</p>
+ <div class="roleBook">${cards}</div>`);
+}
+function glossary() {
+    popup('<h2>Памятка крепости</h2>' +
+        Object.keys(guides)
+            .map((k) => '<p>' + icon(k) + ' ' + guides[k] + '</p>')
+            .join(''));
+}
+function tip(e) {
+    const el = e.target.closest('[data-tip]'), box = id('hint');
+    box.hidden = !el;
+    if (!el)
+        return;
+    const dialog = el.closest('dialog');
+    (dialog || document.body).append(box);
+    box.textContent = el.dataset.tip;
+    const r = el.getBoundingClientRect();
+    box.style.left = Math.max(8, Math.min(innerWidth - box.offsetWidth - 8, r.left)) + 'px';
+    box.style.top = (r.top > box.offsetHeight + 12 ? r.top - box.offsetHeight - 8 : r.bottom + 8) + 'px';
+}
+document.addEventListener('mouseover', tip);
+document.addEventListener('focusin', tip);
+document.addEventListener('mouseout', () => (id('hint').hidden = true));
+document.addEventListener('focusout', () => (id('hint').hidden = true));
+function foeView(e, s) {
+    const first = e.second != null && s.foe > e.hp / 2;
+    return {
+        name: e.second == null ? e.title : first ? 'Дозорный I' : 'Дозорный II',
+        art: first ? e.art : (e.second ?? e.art),
+        hp: s.foe - (first ? e.hp / 2 : 0),
+        max: e.second == null ? e.hp : e.hp / 2,
+    };
+}
+function actIcon(p, a, label) {
+    return a === 3 ? classIcon(p) : icon(['sword', 'shield', 'drop', '', 'hour'][a], label);
+}
+function badges(s, i) {
+    const flags = [
+        s.tired[i] && !s.chain && s.hp.filter(Boolean).length > 1 ? 'Усталость ' + s.tired[i] : '',
+        s.burn[i] ? 'Ожог ' + s.burn[i] : '',
+        s.virus[i] ? 'Яд ' + s.virus[i] : '',
+        s.ice[i] ? 'Лёд ' + s.ice[i] : '',
+        s.mute[i] ? 'Молчание ' + s.mute[i] : '',
+        s.mark & (1 << i) ? 'Метка ×2' : '',
+        s.chain && s.last === i ? 'Цепи' : '',
+    ];
+    return flags.filter(Boolean).join(' · ');
+}
+// Вперёд моделируются только собственные приказы до первой незаполненной клетки.
+function planState(t) {
+    let s = room();
+    for (let j = s.turn; j < t; j++) {
+        const c = session.plans[j];
+        if (!model.moves(s).includes(c))
+            return null;
+        s = model.step(s, c).next;
+    }
+    return s;
+}
+function conflict(t, code) {
+    const i = code >> 2, a = code % 4, p = session.team[i], s = planState(t);
+    if (code < 0)
         return '';
-    const old = trace(run, pinned), delta = (n) => (n > 0 ? '+' : '') + n;
-    const changed = rooms.filter((_, i) => i >= run.s && pinned[i] !== itinerary[i]);
-    return ('<div class="spread compareRoute"><div><b>План А · ' +
-        result(old) +
-        '</b>　' +
-        (old.ok && z.ok
-            ? 'Изменение · души ' + delta(z.souls - old.souls) + '　HP ' + delta(z.end - old.end)
-            : 'Текущий план · ' + result(z)) +
-        '<br><small>' +
-        (changed.length
-            ? 'Другие решения · ' + changed.join(', ')
-            : 'Меняй решения ниже, чтобы сравнить с планом А.') +
-        '</small></div><div class="flex">' +
-        btn('restoreRoute', 'Вернуть А', 'tiny') +
-        btn('unpin', 'Снять сравнение', 'tiny') +
-        '</div></div>');
-}
-function mapView() {
-    const z = trace(run), q = chapter, first = !trail.length;
-    const result = (x) => x.ok
-        ? run.r + x.souls + ' душ · ' + x.end + ' HP'
-        : 'Срыв · ' + rooms[x.rows.find((r) => !r.left).s.s];
-    return ('<div class="spread top"><div><div class="eyebrow">' +
-        realms[q] +
-        '　 /　 ' +
-        tag(hero) +
-        ' · ' +
-        run.h +
-        ' HP</div><h1>План похода</h1></div><div class="flex">' +
-        btn('study', '✧ Око судьбы', 'gold') +
-        btn(first ? 'home' : 'resume', first ? 'В крепость' : 'Вернуться в поход') +
-        '</div></div>' +
-        '<div class="stack"><div class="panel spread planBar"><div><h2>Прогноз · ' +
-        result(z) +
-        '</h2>' +
-        routeHint(run) +
-        '</div><div class="flex">' +
-        (pinned ? '' : btn('pin', 'Запомнить план А')) +
-        btn('resume', first ? 'Войти в район →' : 'Продолжить →', 'gold') +
-        '</div></div>' +
-        compareRoutes(z, result) +
-        '<small>Читай сверху вниз. Выбери один путь в каждой строке. Нижняя строка варианта показывает финал, если заменить только этот шаг плана. Цель — спасти до 24 душ, затем сохранить больше HP.</small>' +
-        '<div class="atlas">' +
-        rooms
-            .map((name, j) => {
-            const r = z.rows.find((row) => row.s.s === j);
-            if (!r)
-                return '<div class="waypoint done">✓ ' + name + '</div>';
-            const s = r.s, f = enemy(r.battle || s);
-            const icon = j === 1 ? '♨' : j === 3 ? '✧' : j === 5 ? bossPet(q) : r.fight ? pet(f[4]) : '◇';
-            const actions = s.m
-                ? [{ title: 'Завершить бой', desc: f[0], next: s }]
-                : options({ ...s, h: r.hp || 1 });
-            return ('<section class="waypoint"><div class="stageName"><span>' +
-                icon +
-                '</span><div><b>0' +
-                (j + 1) +
-                '　' +
-                name +
-                '</b><small>' +
-                r.hp +
-                ' → ' +
-                r.left +
-                ' HP</small><small>' +
-                supply(s) +
-                '</small></div></div>' +
-                actions
-                    .map((a, i) => {
-                    const selected = i === r.index, plan = itinerary.slice();
-                    plan[j] = i;
-                    const variant = selected ? z : trace(run, plan);
-                    const cost = a.next.m ? ' · от −' + least(a.next) + ' HP' : '';
-                    return btn('path:' + (10 * j + i), '<b>' +
-                        (selected ? '◆ ' : '◇ ') +
-                        a.title +
-                        '</b><small>' +
-                        a.desc +
-                        cost +
-                        '</small><em class="' +
-                        (variant.ok ? '' : 'bad') +
-                        '">Финиш · ' +
-                        result(variant) +
-                        '</em>', 'fork' + (selected ? ' chosen' : ''));
-                })
-                    .join('') +
-                (j === 5
-                    ? '<div class="lastFoe"><b>' +
-                        elements[q][0] +
-                        ' · ' +
-                        elements[q][3] +
-                        '</b><small>' +
-                        elements[q][4] +
-                        '</small><small>' +
-                        (s.ward ? 'Оберег действует' : 'Без оберега') +
-                        ' · ' +
-                        f[1] +
-                        ' HP · атака ' +
-                        f[2] +
-                        '</small></div>'
-                    : '') +
-                '</section>');
-        })
-            .join('') +
-        '</div>' +
-        '<small>«От» — минимальная потеря HP в отдельном бою. План учитывает силу и метку на выходе. Иногда стоит пожертвовать здоровьем ради следующей комнаты. Бои ручные, карту можно открыть снова.</small></div>');
-}
-function study(step = 0, answer = null) {
-    const z = trace(run), rows = z.rows, at = rows.length - 1 - step, q = chapter;
-    let prompt, info, answers, correct, why;
-    if (at >= 0) {
-        const r = rows[at], a = r.s;
-        prompt =
-            'Сколько HP нужно при входе в ' +
-                ['ворота', 'лагерь', 'темницу', 'святилище', 'бастион', 'колокольню'][a.s] +
-                '?';
-        info =
-            'После этапа оставь минимум <b>' +
-                r.after +
-                ' HP</b>' +
-                (a.s === 5 ? ' — при нуле спутник погибает.' : ' для продолжения пути.') +
-                '<br>' +
-                (r.fight
-                    ? 'Цена боя по плану — ' +
-                        r.cost +
-                        ' HP. На выходе нужны ресурсы как в плане. ' +
-                        supply(r.t) +
-                        '.'
-                    : r.heal
-                        ? 'Костёр восстанавливает до ' + r.heal + ' HP.'
-                        : r.cost
-                            ? 'Плата — ' + r.cost + ' HP.'
-                            : 'Этот выбор не меняет здоровье.');
-        const formula = r.heal ? 'max(1, ' + r.after + ' − ' + r.heal + ')' : r.after + ' + ' + r.cost;
-        why =
-            formula +
-                ' = ' +
-                r.need +
-                ' HP. ' +
-                (r.heal
-                    ? 'Дойти до огня нужно живым.'
-                    : 'К запасу на следующие комнаты прибавляем расход текущей.');
-        const n = r.need;
-        answers = [n, Math.max(0, n - 1), n + Math.max(1, Math.floor(n / 5))].sort((a, b) => a - b);
-        if (answer === null) {
-            for (let j = 2; j > 0; j--) {
-                let k = rnd(j + 1);
-                [answers[j], answers[k]] = [answers[k], answers[j]];
-            }
-            variants = answers;
-        }
-        else
-            answers = variants;
-        correct = [answers.indexOf(n)];
-        answers = answers.map((v) => v + ' HP');
+    if (s) {
+        if (model.over(s))
+            return 'Бой завершится раньше';
+        return model.reason(s, i, a);
     }
-    else {
-        const s = run, opts = options(s), scores = opts.map((a) => solve(a.next));
-        prompt = 'Какой ход даст лучший финал из текущей позиции?';
-        info =
-            'Теперь сравни все варианты, включая смену плана. В таблице показан лучший достижимый финал после каждого решения.' +
-                table(['Решение', 'Сразу после выбора', 'Финал'], opts.map((a, i) => [
-                    a.title,
-                    a.next.m && !s.m ? 'Бой от −' + least(a.next) + ' HP' : a.desc,
-                    value(scores[i]),
-                ]));
-        correct = opts.map((a, i) => i).filter((i) => scores[i] === solve(s));
-        answers = opts.map((a) => a.title);
-        why =
-            'Сравниваем продолжения до самого конца. Сначала выживание, затем души, затем HP. Лучший итог — ' +
-                value(solve(s)) +
-                '. При равенстве подходят все равноценные пути.';
-        if (!isFinite(solve(s))) {
-            answers.push('Победа невозможна');
-            correct = [opts.length];
-            why = 'Победы нет при любом продолжении. Вернись к прошлому выбору или смени спутника.';
-        }
-    }
-    const good = correct.includes(answer);
-    if (at < 0 && q >= 2 && answer === null) {
-        info =
-            'Сейчас у тебя ' +
-                run.h +
-                ' HP и ' +
-                run.r +
-                ' душ. Для каждого варианта уже найдено лучшее продолжение. Прибавь награду за текущий этап к будущим душам. При равенстве сравни остаток HP.' +
-                table(['Решение', 'За этап', 'Дальше', 'HP в конце'], options(run).map((a) => {
-                    const v = solve(a.next), gain = run.m ? enemy(run)[5] : a.next.m ? enemy(a.next)[5] : a.next.r - run.r;
-                    return isFinite(v)
-                        ? [a.title, gain, Math.floor(v / 1000) - run.r - gain, v % 1000]
-                        : [a.title, '—', '—', 'Поражение'];
-                }));
-    }
-    if (at >= 0 && q === 3 && step > 0 && answer === null)
-        info = info.split('<br>')[1] + ' Вспомни порог прошлого шага.';
-    quiz = step;
-    popup('<div class="stack"><div class="eyebrow">Око судьбы · ' +
-        (step + 1) +
-        ' / ' +
-        (rows.length + 1) +
-        '</div><h2>' +
-        prompt +
-        '</h2>' +
-        (step === 0
-            ? '<p>Беллман идёт от финиша назад. Сначала вычислим пороги HP для выбранного пути, затем сравним выгоду разных решений.</p>'
-            : '') +
-        (at >= 0 && q === 0
-            ? '<small>Подсказка · прибавь потери к нужному остатку или вычти лечение. Минимум для жизни — 1 HP.</small>'
-            : '') +
-        '<div>' +
-        info +
-        '</div><div class="flex">' +
-        answers.map((a, i) => btn('answer:' + i, a, answer === i ? 'gold' : '', good)).join('') +
-        '</div>' +
-        (answer === null
-            ? ''
-            : '<div class="note">' +
-                (good
-                    ? 'Верно. ' + why
-                    : 'Попробуй ещё раз. ' +
-                        (at < 0
-                            ? 'Учитывай весь поход.'
-                            : q < 2
-                                ? why
-                                : 'Проверь, сколько HP потребуется после этапа.')) +
-                '</div>') +
-        (good ? btn(at < 0 ? 'return' : 'continueStudy', at < 0 ? 'К плану' : 'Дальше →', 'gold') : '') +
-        '</div>');
+    if (!room().hp[i] && !session.team.some((u) => skill(u) === 3))
+        return 'Выбыл';
+    if (a === 3 && room().used & (1 << i))
+        return 'Уже применено';
+    const prev = session.plans[t - 1];
+    if (prev >= 0 &&
+        prev >> 2 === i &&
+        !active(p, 16) &&
+        session.enemy.pattern[t - 1] !== 10 &&
+        room().hp.filter(Boolean).length > 1)
+        return 'Усталость';
+    if (a === 1 && prev >= 0 && prev % 4 === 1)
+        return 'Блок на отдыхе';
+    if (a === 3 &&
+        Object.entries(session.plans).some(([j, v]) => +j >= room().turn && +j < t && v === code))
+        return 'Уже применено';
+    return '';
 }
-function launch() {
-    pinned = null;
-    wonRooms.clear();
-    bossBatch = [];
-    availableGenes = profiles.slice();
-    phase = 'road';
-    resetPlan();
-    run = fresh();
-    itinerary = [0, 0, 0, 1, 1, 0];
-    editing = true;
-    best = solve(run);
-    motion = false;
-    feedback = '';
-    topView();
-    render();
+function timeline() {
+    const t = session, s = room();
+    return `<div class="line"><small>Нажми на ход, чтобы назначить бойца</small>${btn('compare', 'Сравнить планы', 'small')}${btn('wipe', 'Очистить', 'small')}</div><div class="queue">${t.enemy.pattern
+        .map((k, j) => {
+        const [name, style, , type, effect] = attacks[k], c = j < s.turn ? t.trail.find((a) => a.s.turn === j)?.c : t.plans[j], warning = c != null && j >= s.turn ? conflict(j, c) : '';
+        const cta = c == null
+            ? '＋'
+            : c < 0
+                ? 'Пропуск'
+                : pet(t.team[c >> 2].n) + actIcon(t.team[c >> 2], c % 4, describe(t.team, c));
+        return `<button data-do="slot:${j}" class="slot ${j === s.turn ? 'current' : ''} ${planning === j ? 'selected' : ''} ${warning ? 'invalid' : ''}" ${j < s.turn ? 'disabled' : ''} data-tip="${effect} · ${type}${warning ? ' · ' + warning : ''}"><small>${j === s.turn ? 'Сейчас' : 'Ход ' + (j + 1)}</small>${icon(style, effect)}<b>${name}</b><span>${k === 15 ? '+' + restPercent + '% · ' + restHP(t.enemy.hp) + ' HP' : model.base(j) ? '−' + model.base(j) : type}</span><div>${cta}${warning ? ' !' : ''}</div></button>`;
+    })
+        .join('')}<div class="end" data-tip="Если враг жив после последнего хода, поход завершится без добычи">${icon('skull', 'Катаклизм')}<small>Предел</small></div></div>`;
 }
-function act(i) {
-    let a = options(run)[i];
-    if (!a)
-        return;
-    pinned = null;
-    const stage = run.s, defeated = run.m && a.next.s === stage + 1 && a.next.h > 0;
-    trail.push({ s: run, i, plan: itinerary.slice(), before: solve(run), after: solve(a.next) });
-    if (!run.m)
-        itinerary[run.s] = i;
-    motion = !!run.m;
-    feedback = run.m
-        ? a.next.m
-            ? a.title + '. ' + a.desc + '.'
-            : 'Страж повержен. Спасено душ: ' + enemy(run)[5] + '.'
-        : a.title + ' · ' + a.desc;
-    run = a.next;
-    if (!run.h || run.s === 6)
-        topView();
-    let reward = null;
-    if (defeated && !wonRooms.has(stage)) {
-        wonRooms.add(stage);
-        if (stage === 5) {
-            const g = grade(best, run.r, run.h, book[hero].v[0]);
-            bossBatch = grant(g.amount);
-            if (chapter === cleared && chapter < 3) {
-                seals[dropTier[chapter]]++;
-                bossBatch.seal = true;
-            }
-            if (!marks[chapter] || letters.indexOf(g.letter) < letters.indexOf(marks[chapter]))
-                marks[chapter] = g.letter;
-            cleared = Math.max(cleared, chapter + 1);
-            records[chapter] = Math.max(records[chapter], run.r);
-        }
-        else
-            reward = grant(1);
-        save();
-    }
-    render();
-    if (reward)
-        popup('<div class="stack"><div class="eyebrow">' +
-            realms[chapter] +
-            ' · тир ' +
-            tierLabel(chapter) +
-            '</div><h2>Страж повержен</h2>' +
-            prizeTiles(reward) +
-            '<p>' +
-            (reward[0].queued
-                ? 'Тир заполнен. Награда ждёт в крепости.'
-                : 'Существо уже в ковене и останется там даже при поражении.') +
-            '</p>' +
-            btn('return', 'Продолжить поход →', 'gold wide') +
-            '</div>');
+function planEditor() {
+    const t = session, j = planning, s = planState(j), p = t.team[draft], k = t.enemy.pattern[j], input = s || room();
+    return `<section class="editor"><div class="line"><h2>Ход ${j + 1} · ${attacks[k][0]}</h2>${attacks[k][4]}${k === 15 ? ' · до ' + restHP(t.enemy.hp) + ' HP' : ''} ${btn('cancelPlan', 'К бою')}</div>
+ ${t.team.map((p, i) => btn('draft:' + i, names[p.n], i === draft ? 'on' : '')).join('')}
+ <p>${s ? 'Состояние по твоему плану · ' + s.hp[draft] + ' HP · ' + s.power + ' силы' : 'Сначала можно заполнить конец. Точный расчёт появится после заполнения пропусков.'}</p>
+ <div class="choices">${actions
+        .slice(0, 4)
+        .map((_, a) => {
+        const code = draft * 4 + a, why = conflict(j, code);
+        const x = s && !why ? model.step(s, code) : null;
+        return btn('assign:' + code, actIcon(p, a, actionHint(p, a)) +
+            actionName(p, a) +
+            (a === 3 ? '<small>' + classes[skill(p)][2] + '</small>' : '') +
+            '<small>' +
+            (why ||
+                (x ? 'Врагу −' + x.hit + ' · останется ' + x.next.hp[draft] + ' HP' : actionHint(p, a))) +
+            '</small>', '', !!why);
+    })
+        .join('')}</div>
+ ${btn('clearSlot', 'Убрать приказ', 'small')} ${s && model.moves(s)[0] === -1 ? btn('assign:-1', 'Пропустить') : ''}</section>`;
 }
-function undo() {
-    pinned = null;
-    if (run.s === 6 && run.h)
-        return;
-    let last = trail.pop();
-    if (!last)
-        return;
-    run = last.s;
-    itinerary = last.plan;
-    feedback = 'Ход отменён.';
-    motion = false;
-    render();
-}
-function stageTitle(s) {
-    return s.m ? enemy(s)[0] : rooms[s.s] || 'Тишина';
-}
-function future() {
-    let s = run, rows = [];
-    while (s.s !== 6 && s.h) {
-        let a = options(s).find((a) => solve(a.next) === solve(s));
-        if (!a || !isFinite(solve(s)))
+function compare() {
+    const t = session, s = room();
+    let x = s, rows = [];
+    for (let j = s.turn; j < t.enemy.pattern.length && !model.over(x); j++) {
+        const c = t.plans[j];
+        if (!model.moves(x).includes(c))
             break;
-        rows.push([stageTitle(s), a.title, a.next.h, a.next.e, a.next.r]);
-        s = a.next;
+        x = model.step(x, c).next;
+        rows.push([j + 1, describe(t.team, c), x.foe, x.hp.join(' / '), x.power]);
     }
-    popup('<h2>Путь по Беллману</h2><p>Для каждого решения игра рассчитывает лучший достижимый финал. Сначала нужно выжить, затем спасти больше душ, при равенстве — сохранить больше здоровья.</p>' +
+    const prev = t.saved?.state === JSON.stringify(s) ? t.saved : null;
+    popup('<h2>Твоя последовательность</h2>' +
         (rows.length
-            ? table(['Место', 'Ход', 'HP', 'Сила', 'Души'], rows)
-            : '<p>Победа отсюда недостижима. Вернись на шаг назад или выбери другого спутника.</p>') +
-        '<p>Значения показаны после каждого хода. Одинаковые состояния считаются один раз. В этом походе просчитано позиций: ' +
-        cache.size +
-        '.</p>');
-}
-function hp(name, v, max) {
-    return '<div class="vital">' + line(name, v + ' / ' + max) + meter(v, max) + '</div>';
-}
-function recap() {
-    let win = run.s === 6 && run.h > 0, error = trail.find((t) => solve(t.s) > solve(options(t.s)[t.i].next));
-    let adviceText = '';
-    if (error) {
-        let a = options(error.s), correct = a.find((x) => solve(x.next) === solve(error.s));
-        adviceText =
-            '<div class="note">Первое упущение: ' +
-                stageTitle(error.s) +
-                '. Вместо «' +
-                a[error.i].title +
-                '» попробуй «' +
-                correct.title +
-                '». Лучший итог до хода — ' +
-                value(solve(error.s)) +
-                '. После хода — ' +
-                value(solve(a[error.i].next)) +
-                '.</div>';
-    }
-    return ('<div class="end panel stack"><div class="eyebrow">' +
-        realms[chapter] +
-        '</div><h1>' +
-        (win ? (chapter === 3 ? 'Проклятие снято' : 'Колокол разбит') : 'Спутник пал') +
-        '</h1>' +
-        (win
-            ? reportCard()
-            : '<div class="scene">' +
-                landscape() +
-                pet(book[hero].n, 'solo') +
-                '</div><p>Спутник вернулся в ковен. Все награды за стражей сохранены.</p>' +
-                line('Лучший путь для спутника', value(best))) +
-        adviceText +
-        '<details><summary>Разбор решений по этапам</summary>' +
-        table(['Этап', 'Твой выбор', 'До выбора', 'После выбора'], trail.map((t, i) => {
-            const a = options(t.s)[t.i];
-            return [i + 1 + ' · ' + stageTitle(t.s), a.title, value(t.before), value(t.after)];
-        })) +
-        '<small>Показан лучший достижимый финал до и после каждого хода. Одинаковые значения означают, что ход сохранил оптимум.</small></details>' +
-        (win && chapter < 3 ? btn('chapter:' + (chapter + 1), 'В следующий район →', 'gold') : '') +
-        '<div class="flex">' +
-        (win ? '' : btn('undo', 'Отменить ход')) +
-        btn('launch', 'Повторить') +
-        btn('home', 'В крепость') +
-        '</div></div>');
-}
-function bossPet(q, cls = '') {
-    return pet(bossArt[q], cls + ' aspect' + q);
+            ? table(['Ход', 'Приказ', 'Враг', 'HP отряда', 'Сила'], rows)
+            : 'Назначь действие на текущий ход.') +
+        msg(model.over(x) ? result(model.value(x)) : 'Расчёт до первого пропуска или конфликта.') +
+        btn('pin', 'Запомнить вариант А', '', !rows.length) +
+        (prev ? '<h3>Вариант А</h3>' + prev.html + btn('recall', 'Вернуть вариант А') : ''));
+    t.preview = table(['Ход', 'Приказ', 'Враг', 'HP отряда', 'Сила'], rows);
 }
 function road() {
-    if (!run.h || run.s === 6)
-        return recap();
-    if (editing)
-        return mapView();
-    let p = book[hero], f = enemy(run), moves = options(run), active = run.m > 0, foe = active || run.s === 5, now = solve(run);
-    const text = [
-        'Страж удерживает три души. Решётка откроется за часть HP и даст силу, а старый лаз позволит сохранить здоровье.',
-        'Отдохни, усиль все будущие атаки или получи два заряда с меткой.',
-        'Тяжёлый страж охраняет больше душ. Дозорный быстрее, но у него меньше HP. Подземный ход даёт два заряда.',
-        'Заплати 16% максимума HP за две души, ослабь атаку финального босса или подготовь удар с меткой.',
-        'Первый мини-босс чередует каменную кожу и сокрушение. Второй начинает со стихийных чар. Можно сберечь ресурсы и пройти по карнизу.',
-        'Разбей колокол и освободи десять душ.' +
-            (run.ward ? ' Оберег снизил базовую атаку босса на 25%.' : ''),
-    ][run.s];
-    let title = active ? f[0] : stageTitle(run);
-    let choices = moveCards(run, moves, now);
-    return ('<div class="spread top"><div><div class="eyebrow">' +
-        realms[chapter] +
-        ' · ' +
-        (run.s + 1) +
-        ' / 6</div><h1>' +
-        title +
-        '</h1></div>' +
-        '<div class="flex">' +
-        btn('map', 'Карта похода', 'gold') +
-        btn('retreat', 'Покинуть поход') +
-        '</div>' +
-        '</div>' +
-        '<div class="layout"><div class="stack"><div class="panel stack"><div class="spread">' +
-        hp(tag(hero), run.h, p.v[0]) +
-        (foe ? hp(f[0], run.m || f[1], f[1]) : '') +
-        '</div><div class="scene">' +
-        landscape() +
-        pet(book[hero].n, motion ? 'left strike' : 'left') +
-        (foe
-            ? run.s === 5
-                ? bossPet(chapter, motion ? 'right recoil' : 'right')
-                : pet(f[4], motion ? 'right recoil' : 'right')
-            : '<div class="fire">' + (run.s === 1 ? '♨' : run.s === 3 ? '✧' : '◇') + '</div>') +
-        '</div>' +
-        (active ? incoming(run) : '<p>' + text + '</p>') +
-        routeHint(run) +
-        '<div class="choices">' +
-        choices +
-        '</div>' +
-        (active
-            ? '<small>Приём восстанавливается один ход. При смене фазы следующий ход босса изменится. В прогнозе учтены метка, эффекты и цена обета.</small>'
-            : '') +
-        '</div>' +
-        '<div class="spread"><small>' +
-        feedback +
-        '</small>' +
-        btn('undo', 'Отменить ход', 'tiny', !trail.length) +
-        '</div></div>' +
-        '<aside><div class="eyebrow">' +
-        (run.s === 5 && run.m ? (second(run) ? 'Фаза II · ярость' : 'Фаза I · порог 50%') : 'Цель похода') +
-        '</div><h2>Разбей колокол</h2>' +
-        badge(p, true) +
-        line('Спасено душ', run.r + ' / 24') +
-        line('Сила', run.e + ' / 2') +
-        line('Атака', p.v[1] + run.b) +
-        line('Метка', run.k ? 'Активна' : 'Нет') +
-        line('Награды', 'Тир ' + tierLabel(chapter)) +
-        btn('grades', 'Оценки и награды', 'tiny') +
-        '<div class="route">' +
-        rooms
-            .map((t, i) => '<div class="' +
-            (i === run.s ? 'here' : '') +
-            '">' +
-            (i < run.s ? '✓' : i === run.s ? '◆' : '◇') +
-            '　' +
-            t +
-            '</div>')
-            .join('') +
-        '</div>' +
-        (run.s === 5 ? dossier(p) : '') +
-        btn('hint', advice ? 'Скрыть подсказку' : 'Подсказка Беллмана', 'wide') +
-        (advice
-            ? '<small>Под каждым ходом — лучший итог всего похода после этого решения. Золотом отмечены лучшие ходы.</small>' +
-                btn('future', 'Разобрать путь', 'gold')
-            : '') +
-        '</aside></div>');
+    const t = session, s = room(), foe = foeView(t.enemy, s), k = t.enemy.pattern[s.turn], attack = attacks[k], inc = model.base(s.turn), m = model.moves(s), p = t.team[unit], plan = t.plans[s.turn];
+    const warning = plan != null ? conflict(s.turn, plan) : '';
+    const act = m[0] < 0 ? [-1] : [0, 1, 2, 3].map((a) => unit * 4 + a);
+    const log = t.trail.at(-1);
+    const reason = model.reason(s, unit, 0);
+    const prompt = m[0] === -1
+        ? 'Никто не может действовать. Пропусти ход.'
+        : reason
+            ? (reason === 'Усталость'
+                ? names[p.n] + ' отдыхает · осталось ходов ' + s.tired[unit]
+                : names[p.n] + ' · ' + reason) + '. Выбери другого бойца.'
+            : '';
+    return `<div class="line"><h2>${t.enemy.title} <small> · ${practice ? 'Тренировка' : realms[t.q]}</small></h2>
+ <div>${t.bonus ? icon('sword') + ' Алтарь +' + t.bonus + '　' : ''}${icon('bolt')} ${s.power}/2　${icon('soul')} ${t.souls}　${practice ? btn('undo', 'Назад', '', !log) + btn('leave', 'Выйти') : btn('retreat', 'Выйти из похода', 'withdraw')}</div></div>
+ ${timeline()}
+ ${planning >= 0
+        ? planEditor()
+        : `<section class="arena">
+ <div class="fighter">${pet(p.n)}<h2>${names[p.n]} ${classIcon(p)}</h2>${bar(s.hp[unit], p.v[0])}<small>${badges(s, unit) || traitsOf(p)}</small></div>
+ <div class="center" aria-live="polite"><div class="intent" style="--tone:${colors[attack[1]] || '#ff9b80'}"><div class="signal">${icon(attack[1], attack[3])} Враг готовит</div><h2>${attack[0]}</h2><div class="incoming"><b>${k === 15 ? 'До +' + restHP(t.enemy.hp) + ' HP' : inc ? '−' + inc + ' HP' : attack[3]}</b>${inc ? 'до защиты' : ''}</div>${attack[4]}</div></div>
+ <div class="fighter">${pet(foe.art)}${t.enemy.second && s.foe > t.enemy.hp / 2 ? '<aside class="partner" data-tip="Второй дозорный вступит после первого">' + pet(t.enemy.second) + '</aside>' : ''}<h2>${foe.name}</h2>${bar(foe.hp, foe.max)}<small>${t.enemy.second ? 'Осталось у пары · ' + s.foe : 'Скорость ' + (12 + t.q)} ${s.poison ? ' · Яд ' + s.poison : ''}</small></div></section>
+ <div class="crew">${t.team.map((u, i) => btn('unit:' + i, pet(u.n) + '<div>' + names[u.n] + ' · ' + s.hp[i] + ' HP<small>' + (model.reason(s, i, 0) || (prompt ? '<b>Готов к ходу</b>' : badges(s, i) || classLabel(u))) + '</small></div>', i === unit ? 'on' : '', !s.hp[i])).join('')}</div>
+ ${plan != null ? '<small>Приказ · ' + describe(t.team, plan) + ' ' + warning + '</small>' : ''}
+ ${prompt ? '<p role="status" style="text-align:center;color:var(--gold)">' + prompt + '</p>' : ''}
+ ${reason && m[0] !== -1 ? '' : `<div class="moves">${act.map((c) => moveCard(c)).join('')}</div>`}
+ <details><summary>Расчёт хода · ${names[p.n]}</summary>
+ <p>Атака ${p.v[1]} + ${t.enemy.bonus} от алтаря. ${[0, 1, 5, 8, 12, 13].includes(k) ? 'Физический удар до эффектов · ' + inc + ' − ' + (k === 13 ? 0 : p.v[3]) + ' (броня) − ' + Math.max(0, p.v[2] - 12 - t.q) + ' (скорость), минимум 1.' : 'Броня и скорость не снижают этот эффект.'} ${badges(s, unit)}</p>
+ ${table(['Приём', 'HP врага', ...t.team.map((u) => names[u.n] + ' · HP')], act
+            .filter((c) => m.includes(c))
+            .map((c) => {
+            const y = model.step(s, c);
+            return [
+                actionName(p, c < 0 ? 4 : c % 4),
+                s.foe + ' → ' + y.next.foe,
+                ...s.hp.map((h, j) => h + ' → ' + y.firstHp[j] + ' → ' + y.next.hp[j]),
+            ];
+        }))}<small>Здоровье бойцов до хода → после приёма → после ответа и эффектов.</small></details>
+ <details><summary>Как читать бой</summary>Один боец за ход. Он принимает ответ и отдыхает следующий ход, пока живы союзники. Выбери следующего бойца на карточке или заранее назначь приказ. Блок гасит физический удар, барьер добавляет защиту от стихий. Обет требует 2 силы. Нажми на приём, чтобы сделать ход. Числа учитывают защиту и эффекты. После последнего хода — катаклизм.</details>`}`;
 }
-function home() {
-    let p = book[hero];
-    return ((migrated ? '<p class="muted">' + migrated + '</p>' : '') +
-        '<div class="heroMap">' +
-        landscape() +
-        '<div class="intro"><div class="eyebrow">Четыре колокола · ' +
-        cleared +
-        ' из 4 разбито · Души ' +
-        sum(records) +
-        ' / 96</div><h1>Проклятая крепость</h1><p>Звон держит души пленников в заточении. Проведи одного спутника через крепость и разбей четыре колокола.</p></div></div>' +
-        chest() +
-        '<div class="layout"><div class="stack"><h2>Выбери район</h2><div class="districts">' +
-        realms
-            .map((name, i) => btn('chapter:' + i, bossPet(i) +
-            '<small>' +
-            ['I', 'II', 'III', 'IV'][i] +
-            ' · ' +
-            (i < cleared ? 'Пройден' : i > cleared ? 'Закрыт' : 'Доступен') +
-            '</small><b>' +
-            name +
-            '</b><span>' +
-            'Совет: ' +
-            ranks[target[i] - 1] +
-            ' · добыча ' +
-            tierLabel(i) +
-            (marks[i] ? ' · ' + marks[i] : '') +
-            '<br><b style="font:inherit;color:' +
-            elements[i][5] +
-            '">' +
-            elements[i][0] +
-            '</b> · ' +
-            bosses[i] +
-            (records[i] ? ' · ' + records[i] + '/24' : '') +
-            '</span>', chapter === i ? 'here' : '', i > cleared))
+function moveCard(c) {
+    const t = session, s = room(), i = model.actor(s, c), p = t.team[i], a = c < 0 ? 4 : c % 4, why = c < 0 ? '' : model.reason(s, i, a);
+    const x = why ? null : model.step(s, c);
+    const key = s.turn + ':' + c;
+    const recovery = x
+        ? x.firstHp
+            .map((hp, j) => (hp > s.hp[j] ? names[t.team[j].n] + ' +' + (hp - s.hp[j]) : ''))
+            .filter(Boolean)
+        : [];
+    const reply = x ? x.firstHp[i] - x.next.hp[i] : 0;
+    const effect = a === 3
+        ? classes[skill(p)][2]
+        : a === 2
+            ? '−2 силы · цена ' + Math.ceil(p.v[0] * 0.1) + ' HP'
+            : a === 1
+                ? x?.block
+                    ? 'Блок ответа · без удара'
+                    : 'Этот приём не блокируется'
+                : a === 0
+                    ? 'Сила ' + (x?.next.power ?? s.power) + '/2'
+                    : 'Ход противника';
+    const detail = why
+        ? '<b class="bad">' + why + '</b>'
+        : `<div class="numbers"><span>Врагу −${x.hit}</span><span>Ответ ${reply > 0 ? '−' + reply : reply < 0 ? '+' + -reply : '0'} HP</span></div>${recovery.length ? '<div class="heals">' + recovery.join(' · ') + '</div>' : ''}${practice ? btn('eye:' + c, 'Проверить', 'small', !!t.seen[key]) + (t.seen[key] || '') : ''}`;
+    return `<article class="move m${[1, 2, 4, 3, 1][a]}">${btn('act:' + c, actIcon(p, a, actionHint(p, a)) + actionName(p, a) + '<small>' + effect + '</small>', 'action wide ' + (t.plans[s.turn] === c ? 'on' : ''), !!why)}${detail}</article>`;
+}
+function checkMove(c) {
+    const t = session, s = room(), key = s.turn + ':' + c;
+    if (!practice || !model.moves(s).includes(c) || t.seen[key])
+        return;
+    t.seen[key] = result(model.solve(model.step(s, c).next));
+    render();
+}
+// Веса в порядке справочника. Ноль полностью исключает класс из наград тира.
+const roleWeights = [
+    [1, 1, 1, 0, 0, 0, 0, 0],
+    [1, 1, 1, 0, 1, 1, 0, 1],
+    [16, 16, 16, 2, 16, 16, 2, 16],
+];
+const minimumTier = (role) => roleWeights.findIndex((row) => row[role] > 0);
+function rollRole(t) {
+    const weights = roleWeights[t];
+    let ticket = rnd(sum(weights));
+    return weights.findIndex((w) => (ticket -= w) < 0);
+}
+function prize(q) {
+    const t = dropTier[q], n = kinds[t][rnd(3)], d = features.map((_, i) => (rnd(100) < (i < 4 ? 12 : 7) ? 1 : 0));
+    d[[0, 1, 2, 3, 6, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 27, 28, 29][rnd(21)]] = 2;
+    if (rnd(3) === 0)
+        d[4 + rnd(3)] = 2;
+    // Скрытое носительство не мешает в бою, но влияет на отбор.
+    if (rnd(2))
+        d[defectGenes[rnd(defectGenes.length)]] = 1;
+    if (q && rnd(5) === 0)
+        d[defectGenes[rnd(defectGenes.length)]] = 2;
+    const role = rollRole(t);
+    const g = profile(role, t).map((v) => Math.round((v * (92 + rnd(17))) / 100));
+    return creature(n, g, d, undefined, role);
+}
+function storePet(p, loot = false) {
+    if (inTier(rank(p.n)).length >= 10) {
+        db.reserve.push(p);
+        return;
+    }
+    if (loot && db.list.some((a) => a.n === p.n))
+        db.ash++;
+    db.list.push(p);
+}
+// Узлы образуют ориентированный граф. Дороги ведут только слева направо.
+const places = [
+    ['gate', 'Вход', 6, 50, [1, 2]],
+    ['fight', 'Дозор', 22, 25, [3, 4]],
+    ['event', 'Развилка', 22, 75, [4, 5]],
+    ['camp', 'Костёр', 38, 16, [6]],
+    ['duo', 'Близнецы', 38, 50, [6, 7]],
+    ['chest', 'Тайник', 38, 84, [7]],
+    ['altar', 'Алтарь', 55, 27, [8, 9]],
+    ['fight', 'Страж', 55, 73, [9, 10]],
+    ['elite', 'Рыцарь', 73, 16, [11]],
+    ['camp', 'Костёр', 73, 50, [11]],
+    ['elite', 'Каратель', 73, 84, [11]],
+    ['boss', 'Колокол', 93, 50, []],
+];
+const nodeIcons = {
+    gate: 'gate',
+    fight: 'sword',
+    event: 'star',
+    duo: 'chain',
+    camp: 'camp',
+    chest: 'chest',
+    altar: 'drop',
+    elite: 'skull',
+    boss: 'bell',
+};
+const soulsByNode = { fight: 3, elite: 5, duo: 3, boss: 10 };
+function nodeInfo(j) {
+    const kind = places[j][0];
+    return ({
+        gate: 'Начало пути',
+        event: 'Две души или лечение',
+        camp: 'Восстановить 35% здоровья отряду',
+        chest: 'Существо · тир ' + tierLabel(chapter) + ' и 1 пепел',
+        altar: 'Обменять здоровье на силу или души',
+    }[kind] || 'Бой · ' + soulsByNode[kind] + ' душ · тир ' + tierLabel(chapter));
+}
+function strip(team, hp) {
+    return ('<div class="strip">' +
+        team
+            .map((p, i) => `<div class="mini ${hp[i] ? '' : 'dead'}">${pet(p.n)}<div><b>${names[p.n]} ${classIcon(p)}</b>${bar(hp[i], p.v[0])}${stats(p)}</div></div>`)
             .join('') +
-        '</div>' +
-        dossier(p) +
-        '</div>' +
-        '<aside><div class="spread"><span class="eyebrow">Твой спутник</span>' +
-        btn('choose', 'Сменить', 'tiny') +
-        '</div><div class="chosenHero">' +
-        pet(book[hero].n) +
-        '<div><h2>' +
-        tag(hero) +
-        '</h2><small>Тир ' +
-        ranks[rank(book[hero].n)] +
-        '</small></div></div>' +
-        badge(p, true) +
-        btn('powers', 'Справочник мутаций', 'tiny') +
-        line('Лучший финиш', rating(p)) +
-        line('Здоровье', p.v[0]) +
-        line('Атака', p.v[1]) +
-        line('Скорость', p.v[2]) +
-        line('Броня', p.v[3]) +
-        btn('launch', 'Спланировать поход →', 'gold wide') +
-        btn('lab', 'Скрещивание · ' + count() + ' / 30', 'wide') +
-        '</aside></div>');
+        '</div>');
+}
+function dungeon() {
+    const t = session, j = t.node, access = places[j][4];
+    const target = access.includes(site) ? site : access[0], kind = places[target][0];
+    const path = t.path;
+    const links = places
+        .map(([, , x, y, edges], i) => edges
+        .map((k) => `<line class="${path.includes(i) && path.includes(k) ? 'traced' : i === j ? 'next' : ''}" x1="${x}%" y1="${y}%" x2="${places[k][2]}%" y2="${places[k][3]}%"/>`)
+        .join(''))
+        .join('');
+    const nodes = places
+        .map(([type, name, x, y], i) => `<button data-do="node:${i}" style="left:${x}%;top:${y}%" class="pin ${path.includes(i) ? 'visited' : ''} ${i === j ? 'here' : ''} ${i === target ? 'selected' : ''} ${type}" ${access.includes(i) ? '' : 'disabled'} data-tip="${nodeInfo(i)}">${icon(nodeIcons[type], nodeInfo(i))}<b>${i === j ? 'Вы здесь' : name}</b></button>`)
+        .join('');
+    const e = soulsByNode[kind] ? encounter(chapter, kind, t.bonus) : null;
+    return `<div class="line"><h1>${realms[chapter]}</h1><h3>${icon('soul')} ${t.souls}　${icon('chest', 'Добыча')} ${t.loot.length}　${icon('sword', 'Бонус атаки')} +${t.bonus}</h3>${btn(practice ? 'leave' : 'exit', practice ? 'Закончить тренировку' : 'Выйти с добычей')}</div>
+ ${strip(t.team, t.hp)}
+ <div class="world"><div class="chart">${landscape()}<svg class="roads">${links}</svg>${nodes}</div>
+ <section class="destination"><small>Следующий шаг</small>${e ? pet(e.art) : icon(nodeIcons[kind], nodeInfo(target))}<h2>${e?.title || places[target][1]}</h2><p>${nodeInfo(target)}</p>
+ ${e ? `<div>${icon('heart')} ${e.hp}　${icon('sword', 'Максимальный базовый урон')} до ${Math.max(...e.pattern.map((k) => Math.round(attacks[k][2] * e.scale)))}　${icon('wing')} ${12 + chapter}</div><div class="preview">${e.pattern.map((k) => icon(attacks[k][1], attacks[k][0] + ' · ' + attacks[k][3])).join('')}</div>` : ''}
+ ${btn('visit:' + target, e ? 'Вступить в бой' : 'Перейти', 'gold wide')}</section></div>
+ <small>Выбери узел на карте. Здоровье сохраняется между боями. ${t.note || ''}</small>`;
+}
+function visit(j, option = -1) {
+    const t = session;
+    if (view !== 'map' || !places[t.node][4].includes(j))
+        return;
+    const type = places[j][0];
+    if ((type === 'altar' || type === 'event') && option < 0) {
+        const altar = type === 'altar';
+        return popup(`<h2>${places[j][1]}</h2>${btn('offer:' + j, altar ? '−12 HP каждому · +8 атаки до конца похода' : 'Вылечить 20 HP каждому', 'gold', altar && t.hp.some((h) => h && h <= 12))}${btn('rescue:' + j, altar ? 'Освободить пленников · +2 души' : 'Открыть клетку · +2 души')}`);
+    }
+    t.node = j;
+    t.path.push(j);
+    t.note = '';
+    site = 0;
+    if (soulsByNode[type])
+        return beginFight(encounter(t.q, type, t.bonus));
+    if (option === 1) {
+        t.souls += 2;
+        t.note = 'Две души спасены';
+    }
+    else if (type === 'chest') {
+        t.loot.push(prize(chapter));
+        t.ash++;
+        t.note = 'В тайнике существо и пепел';
+    }
+    else if (type === 'altar') {
+        t.bonus += 8;
+        t.hp = t.hp.map((h) => (h ? h - 12 : 0));
+        t.note = 'Атака отряда +8';
+    }
+    else {
+        t.hp = t.hp.map((h, i) => h && !active(t.team[i], 24)
+            ? Math.min(t.team[i].v[0], h + (type === 'camp' ? Math.ceil(t.team[i].v[0] * 0.35) : 20))
+            : h);
+        t.note = 'Отряд отдохнул';
+    }
+    render();
+}
+let task = null, nextView = '', wrong = 0;
+const titles = {
+    map: 'Цена трёх душ',
+    battle: 'Когда применить блок',
+    genes: 'Второе сердце',
+    exit: 'Последний выход',
+    inherit: 'Чей это ген?',
+    select: 'Боец и носитель',
+};
+function lesson(key, after = '', exam = false) {
+    const v = exam ? rnd(6) + 1 : 0, fee = 6 + v, boss = 12 + v, gate = 8 + v, threshold = boss + gate + 1;
+    const high = exam ? !!rnd(2) : false, shots = high ? [16 + v, 4 + v] : [4 + v, 16 + v];
+    const idx = exam ? rnd(3) : 1;
+    const answers = {}, labels = {};
+    let html = '';
+    function ask(k, label, a, list = null) {
+        answers[k] = a;
+        labels[k] = label;
+        return `<label>${label} ${list ? pick('ans' + k, ['Выбери…', ...list]) : `<input type="number" id="ans${k}" placeholder="?" min="0">`}</label>`;
+    }
+    if (key === 'map') {
+        html = `<p>Иди от босса к началу. Все бои необязательны, кроме босса. Обход бесплатный. При 0 HP спутник погибает.</p>
+ ${table(['Темница', 'Бастион', 'Босс'], [['−' + fee + ' HP, +3 души', '−' + gate + ' HP, +5 душ', '−' + boss + ' HP']])}
+ <h3>1. Сколько нужно на входе?</h3>${ask('end', 'Минимум HP для босса', boss + 1)}${ask('gate', 'Минимум HP для боя в Бастионе и победы над боссом', threshold)}
+ <h3>2. Сравни ветви</h3><p>Для каждого хода посчитай лучший итог до босса. Души за самого босса здесь не учитываются.</p>`;
+        const starts = [threshold + fee - 2, threshold + fee];
+        if (exam && rnd(2))
+            starts.reverse();
+        for (const h of starts) {
+            const rich = h - fee >= threshold;
+            html += `<article><h3>На входе ${h} HP</h3>${ask(h + 'a', 'HP после боя в Темнице', h - fee)}${ask(h + 'b', 'Души за весь путь, если сначала сражаться', rich ? 8 : 3)}${ask(h + 'c', 'Души за весь путь, если сначала обойти', 5)}${ask(h + 'd', 'Приказ в Темнице', rich ? 1 : 2, ['Бой', 'Обход'])}</article>`;
+        }
+        html += ask('why', 'Почему меняется приказ?', 2, [
+            'Меняется цена боя',
+            'После Темницы становится доступен бой в Бастионе',
+            'Меняется награда за обход',
+        ]);
+    }
+    if (key === 'battle') {
+        html = `<p>Враг не погибнет за два хода. Используй удар и блок по одному разу. Блок отменяет ответ, обычный удар пропускает весь урон.</p>
+ ${table(['Ход 1', 'Ход 2'], [shots.map((x) => '−' + x + ' HP')])}
+ ${ask('turn', 'На каком ходу применить блок?', high ? 1 : 2, ['На первом', 'На втором'])}${ask('saved', 'Сколько HP спасёт блок?', Math.max(...shots))}${ask('loss', 'Сколько HP потеряешь за оба хода?', Math.min(...shots))}
+ ${ask('again', 'Если враг поменяет атаки местами, когда нужен блок?', high ? 2 : 1, ['На первом', 'На втором'])}`;
+    }
+    if (key === 'genes') {
+        const labels = ['Безликий', 'Костегрыз', 'Плакальщик'];
+        html = `<p>«Второе сердце» проявляется только у aa. В коллекции три бойца одного класса из разных семей. В каждой семье скрестили Aa и AA. Подбери носителя для неродственного партнёра Aa. Мутации и родство отключены.</p>
+ ${table(['Кандидат', 'Передано от Aa', 'От AA'], labels.map((n, i) => [n, i === idx || i === (idx + 1) % 3 ? '?' : 'A', 'A']))}
+ ${btn('sample', 'Бесплатный анализ крови')}<p id="sampleResult"></p>
+ ${ask('carrier', 'Кого скрестить с партнёром Aa?', idx + 1, labels)}
+ <h3>Следующее поколение · Aa × Aa</h3><p>У каждого родителя две равновероятные копии. Порядок Aa и aA равнозначен. Заполни сочетания.</p>
+ ${['A × A', 'A × a', 'a × A', 'a × a'].map((s, i) => ask('g' + i, s, [1, 2, 2, 3][i], ['AA', 'Aa', 'aa'])).join('')}
+ ${ask('chance', 'Вероятность бонуса у одного потомка, %', 25)}
+ ${ask('repeat', 'Три пары Aa × Aa не дали бонус. Каков шанс у новой пары Aa × Aa, %?', 25)}`;
+    }
+    if (key === 'exit')
+        html =
+            `<p>Босс отнимет ${boss} HP. Перед ним есть один страж за 3 души, бой с ним стоит ${fee} HP. После стража можно отступить. Победа важнее любой добычи, гибель обнуляет добычу.</p>` +
+                [boss, boss + 1]
+                    .map((h, i) => ask('r' + i, 'На входе ' + h + ' HP', i ? 2 : 3, [
+                    'Уйти сразу',
+                    'Обойти стража и победить босса',
+                    'Победить стража и уйти',
+                ]))
+                    .join('');
+    if (key === 'inherit') {
+        const a = [120, 28, 12, 6], b = [100, 40, 16, 8], mask = maskFor(idx), changed = exam ? rnd(5) : 2;
+        html =
+            table(['Родитель', ...traits], [
+                ['А', ...a],
+                ['Б', ...b],
+            ]) +
+                '<p>Схемы задают порядок источников. По половине — ААББ, через один — АБАБ, крайние — АББА. Схема «' +
+                schemes[idx] +
+                '». Укажи источник до мутации.</p>' +
+                traits.map((x, j) => ask('m' + j, x, mask[j] + 1, ['А', 'Б'])).join('') +
+                btn('birth', 'Показать потомка') +
+                '<div id="born"></div>';
+        task = {
+            changed,
+            child: mask.map((k, j) => [a, b][k][j] + (j === changed ? Math.max(1, Math.round([a, b][k][j] * 0.2)) : 0)),
+        };
+    }
+    if (key === 'select')
+        html = `<p>После похода доступен журнал. На следующем этапе нужен ген a. Есть один неродственный партнёр Aa. После скрещивания оба родителя исчезнут.</p>${table(['Особь', 'Результат', 'Ген'], [
+            ['А', 'Победа · 18 душ', 'AA'],
+            ['Б', 'Отступление · 20 душ', 'Aa'],
+            ['В', 'Победа · 17 душ', 'AA'],
+        ])}${ask('best', 'Лучший боец для текущего района', 1, ['А', 'Б', 'В'])}${ask('line', 'Кого скрестить с Aa для получения aa?', 2, ['А', 'Б', 'В'])}`;
+    if (!exam)
+        html =
+            '<details><summary>Подсказка и пример</summary>' +
+                msg({
+                    map: 'Беллман · пример. Если босс отнимет 9 HP, перед ним нужно 10. Если страж заберёт ещё 4, то с 14 HP доступны оба боя, а с 13 — только обход стража. Сначала определи доступные продолжения, затем сравни души.',
+                    genes: 'Ген — наследуемый признак. У каждой особи две копии. A — обычная, a — особая. У Aa способность скрыта, но a может перейти к потомству. Один родитель передаёт только одну копию.',
+                    battle: 'Сравни остаток здоровья после обоих ходов. После блока нужно ждать два хода.',
+                    exit: 'Цель — победа. Если победа невозможна, сохрани спутника и как можно больше душ.',
+                    inherit: 'Сначала выбери источники, затем сравни прогноз с реальными значениями.',
+                    select: 'Сравни исход похода, затем души. Для наследования отдельно проверь наличие нужной копии.',
+                }[key]) +
+                '</details>' +
+                html;
+    task = { ...(key === 'inherit' ? task : {}), key, answers, labels, html, idx, exam, done: false };
+    wrong = 0;
+    nextView = after;
+    window.scrollTo(0, 0);
+    view = 'task';
+    render();
+    window.scrollTo(0, 0);
+}
+function exercise() {
+    return `<section class="exercise"><small>${task.exam ? 'Контроль · без подсказок' : 'Практикум · самостоятельная попытка'}</small><h1>${titles[task.key]}</h1>${task.html}<div id="feedback"></div>${btn('verify', 'Проверить', 'gold')}${btn('study', 'К занятиям')}</section>`;
+}
+function verify() {
+    const { key, answers, labels, exam } = task;
+    if (task.done)
+        return;
+    if (key === 'inherit' && !task.born)
+        return note('Сначала покажи потомка');
+    if (key === 'genes' && !task.sampled)
+        return note('Используй анализ крови, чтобы проверить скрытую копию.');
+    const bad = Object.keys(answers).filter((k) => !id('ans' + k).value || val('ans' + k) !== answers[k]);
+    const k = bad[0], pass = !bad.length;
+    if (!wrong) {
+        db.attempts.unshift({ key, pass, exam, reason: pass ? 'Выполнено' : labels[k] });
+        db.attempts.length = Math.min(100, db.attempts.length);
+    }
+    wrong++;
+    const why = {
+        map: 'К потерям на боссе добавь 1 HP. Сравни остаток после Темницы с порогом Бастиона. Прибавь только доступную награду.',
+        battle: 'Сравни две последовательности. Блок должен отменить более тяжёлую атаку.',
+        genes: 'Каждый родитель Aa передаёт одну копию. Из четырёх равновероятных сочетаний только aa даёт бонус. Шанс трёх попыток без бонуса равен (3/4)³ ≈ 42%.',
+        exit: 'Если победить нельзя, ищи максимум добычи с живым спутником. Иначе выбирай победу.',
+        inherit: 'По половине — ААББ, через один — АБАБ, крайние — АББА. Сравни унаследованное с фактическим.',
+        select: 'Сначала сравни исход боя, затем души. Для следующего поколения важен носитель a.',
+    }[key];
+    if (pass) {
+        db.lessons[key] = true;
+        if (key === db.pendingLesson)
+            db.pendingLesson = null;
+    }
+    task.done = pass || exam;
+    const box = id('feedback');
+    box.innerHTML =
+        msg((pass ? 'Верно. ' : 'Проверь поле «' + labels[k] + '». ') +
+            (pass || exam || wrong > 1 ? why : 'Исправь этот шаг и проверь продолжение.')) + (task.done ? btn('finish', 'Продолжить →', 'gold') : '');
+    if (task.done)
+        document
+            .querySelectorAll('.exercise input,.exercise select,.exercise button[data-do="verify"]')
+            .forEach((el) => (el.disabled = true));
+    if (!task.done && key === 'inherit')
+        document
+            .querySelectorAll('.exercise select')
+            .forEach((el) => (el.disabled = false));
+    if (pass || exam || wrong > 1) {
+        const checks = Object.keys(answers).map((name) => {
+            const x = id('ans' + name);
+            const asText = (n) => (x.tagName === 'SELECT' ? x.options[n]?.textContent : n);
+            return [labels[name], x.value === '' ? '—' : asText(val('ans' + name)), asText(answers[name])];
+        });
+        box.innerHTML +=
+            '<details ' +
+                (pass ? '' : 'open') +
+                '><summary>Сравнить ответы</summary>' +
+                table(['Шаг', 'Твой ответ', 'Решение'], checks) +
+                '</details>';
+    }
+    box.scrollIntoView({ block: 'center' });
+    save();
+}
+function startTrip(train = false) {
+    if (!db.squad.length)
+        return note('Выбери бойца');
+    parents = [];
+    practice = train;
+    site = 0;
+    const team = copy(party());
+    session = {
+        team,
+        hp: team.map((x) => x.v[0]),
+        q: chapter,
+        path: [0],
+        node: 0,
+        bonus: 0,
+        ash: 0,
+        loot: [],
+        souls: 0,
+        battles: [],
+    };
+    if (!train)
+        db.trip = session;
+    if (train)
+        beginFight(encounter(chapter, 'boss'));
+    else
+        navTrip('map');
+}
+function navTrip(k) {
+    view = k;
+    render();
+    window.scrollTo(0, 0);
+}
+function beginFight(e, start) {
+    const t = session;
+    model = rulesFor(t.team, e);
+    t.fightNode = t.node;
+    t.enemy = e;
+    t.s = start || model.fresh(t.hp);
+    t.trail = [];
+    t.plans = {};
+    t.saved = null;
+    t.seen = {};
+    unit = model.actor(t.s, model.moves(t.s)[0]);
+    planning = -1;
+    navTrip('road');
+}
+function leavePractice() {
+    if (!practice)
+        return;
+    practice = false;
+    session = null;
+    chapter = db.chapter;
+    navTrip('home');
+}
+function act(c) {
+    const t = session, s = room();
+    if (view !== 'road' || !model.moves(s).includes(c))
+        return;
+    t.trail.push({ s, c });
+    t.s = model.step(s, c).next;
+    t.hp = t.s.hp.slice();
+    if (model.over(t.s))
+        return settleBattle();
+    const codes = model.moves(t.s), plan = t.plans[t.s.turn];
+    // Усталость ограничивает приёмы, но сама по себе не меняет выбранного бойца.
+    if (codes.includes(plan))
+        unit = model.actor(t.s, plan);
+    else if (!t.s.hp[unit] || codes[0] === -1)
+        unit = model.actor(t.s, codes[0]);
+    planning = -1;
+    render();
+}
+function undo() {
+    if (!practice || !session.trail.length)
+        return;
+    const prev = session.trail.pop();
+    session.s = prev.s;
+    session.hp = prev.s.hp.slice();
+    unit = model.actor(prev.s, prev.c);
+    session.seen = {};
+    planning = -1;
+    navTrip('road');
+}
+function settleBattle() {
+    const t = session, s = room(), initial = t.trail[0].s, actual = model.value(s);
+    const best = model.solve(initial);
+    const grade = !actual
+        ? '—'
+        : actual === best
+            ? 'S'
+            : best - actual < 320
+                ? 'A'
+                : best - actual < 800
+                    ? 'B'
+                    : 'C';
+    const b = {
+        enemy: t.enemy,
+        trail: t.trail,
+        actual,
+        best,
+        grade,
+        optimal: model.path(initial).route,
+        greedy: model.path(initial, true),
+        scores: t.trail.map(({ s, c }) => [model.solve(s), model.solve(model.step(s, c).next)]),
+    };
+    if (practice) {
+        t.battles = [b];
+        t.type = actual ? 'Победа в тренировке' : 'Поражение в тренировке';
+        return navTrip('report');
+    }
+    t.battles.push(b);
+    if (!actual) {
+        t.hp = t.hp.map(() => 0);
+        return finishTrip('Поражение');
+    }
+    t.souls += soulsByNode[places[t.node][0]];
+    if (!t.enemy.boss) {
+        t.loot.push(prize(chapter));
+        t.aftermath = true;
+        t.note = 'Победа · ' + grade + ' · +1 существо';
+        return navTrip('map');
+    }
+    const g = 'SABC'.indexOf(grade);
+    if (db.open === chapter && chapter < 3)
+        db.seals[dropTier[chapter]]++;
+    db.open = Math.max(db.open, chapter + 1);
+    if (!db.marks[chapter] || g < 'SABC'.indexOf(db.marks[chapter]))
+        db.marks[chapter] = grade;
+    for (let j = 0; j < 5 - g; j++)
+        t.loot.push(prize(chapter));
+    t.ash += Math.max(0, 2 - g);
+    finishTrip('Победа');
+}
+function finishTrip(type) {
+    const t = session;
+    t.type = type;
+    // HP принадлежит походу, коллекция остаётся в крепости.
+    if (type === 'Поражение' || type === 'Бегство') {
+        t.souls = 0;
+        t.loot = [];
+        t.ash = 0;
+    }
+    else {
+        db.records[chapter] = Math.max(db.records[chapter], t.souls);
+        db.ash += t.ash;
+        t.loot.forEach((p) => storePet(p, true));
+    }
+    muster();
+    db.trip = null;
+    db.history.unshift(t);
+    db.history.length = Math.min(10, db.history.length);
+    navTrip('report');
+}
+function replay(i, j) {
+    const b = session.battles[i], team = copy(session.team);
+    practice = true;
+    chapter = session.q;
+    session = {
+        team,
+        q: chapter,
+        hp: b.trail[j].s.hp,
+        loot: [],
+        souls: 0,
+        battles: [],
+        bonus: b.enemy.bonus,
+    };
+    beginFight(b.enemy, b.trail[j].s);
+}
+function describe(team, c) {
+    return c < 0 ? 'Пропуск' : names[team[c >> 2].n] + ' · ' + actionName(team[c >> 2], c % 4);
+}
+function breakdown(t, b, i) {
+    const first = b.scores.findIndex(([a, z]) => z < a), lost = b.scores.findIndex(([a, z]) => a >= WIN && z < WIN);
+    const explain = first < 0
+        ? b.best
+            ? 'Лучший исход сохранён.'
+            : 'Победа с таким составом и запасом HP недостижима.'
+        : `Ход ${first + 1} · ${describe(t.team, b.trail[first].c)}. Проверь другой ход — ${describe(t.team, rulesFor(t.team, b.enemy).path(b.trail[first].s).route[0])}. ${lost >= 0 ? 'С хода ' + (lost + 1) + ' победа стала недостижимой.' : ''}`;
+    return `<details ${i === t.battles.length - 1 ? 'open' : ''}><summary>${b.enemy.title} · ${b.grade}</summary>${msg(explain)}
+ ${table(['Стратегия', 'Результат', 'Ходы'], [
+        ['Ты', b.actual, b.trail.map((z) => z.c)],
+        ['Беллман', b.best, b.optimal],
+        ['Жадный выбор', b.greedy.v, b.greedy.route],
+    ].map(([k, v, codes]) => [
+        k,
+        result(v),
+        '<details><summary>Посмотреть</summary>' +
+            codes.map((c) => describe(t.team, c)).join(' → ') +
+            '</details>',
+    ]))}
+ ${table(['Ход', 'Выбор', 'Доступный итог до', 'После', ''], b.trail.map(({ s, c }, j) => [
+        j + 1,
+        describe(t.team, c),
+        result(b.scores[j][0]),
+        result(b.scores[j][1]),
+        btn('replay:' + i + ':' + j, 'Повтор'),
+    ]))}</details>`;
+}
+function resultArt(t, round = false) {
+    const b = t.battles.at(-1), escape = !round && ['Бегство', 'Отступление'].includes(t.type);
+    const win = !escape && b?.actual > 0;
+    const title = escape ? 'Отступление' : win ? 'Победа' : 'Поражение';
+    const sub = escape
+        ? t.type === 'Бегство'
+            ? 'Добыча осталась в подземелье'
+            : 'Добыча доставлена в крепость'
+        : win
+            ? b.enemy.title + ' · Оценка ' + b.grade
+            : (t.s?.hp.some(Boolean) ? 'Катаклизм · не хватило времени' : 'Отряд пал') +
+                ' · ' +
+                (practice ? 'Тренировка без потерь' : 'Потеряна только добыча');
+    const art = win || escape ? t.team.filter((_, i) => t.hp[i]) : [];
+    return `<section class="ending ${win ? 'victory' : escape ? 'escape' : 'defeat'}">${landscape()}<div class="resultText"><small>${realms[t.q]}　/　${round ? 'Бой ' + t.battles.length : practice ? 'Тренировка' : 'Конец похода'}</small><h1>${title}</h1><p>${sub}</p>${!practice && !round ? '<b>Все бойцы вернулись в крепость</b>' : ''}</div>
+ <div class="resultArt">${art.length ? art.map((p) => pet(p.n)).join('') : pet(b?.enemy.art ?? t.team[0].n)}</div></section>`;
+}
+function aftermath() {
+    const t = session, p = t.loot.at(-1);
+    return (resultArt(t, true) +
+        `<section class="spoils">${pet(p.n)}<div><small>Добыча · ${gift(p.n)}</small><h2>${names[p.n]}</h2>${classLabel(p, true)}${stats(p)}</div><div>${btn('returnMap', 'Продолжить поход →', 'gold')}${btn('exit', 'Выйти с добычей')}</div></section>${strip(t.team, t.hp)}`);
+}
+function report() {
+    const t = session;
+    return `${resultArt(t)}<div class="line"><h2>${practice ? 'Тренировка' : 'Итоги похода'}</h2>${practice ? btn('undo', 'Назад') + btn('leave', 'Выйти из тренировки') : btn('home', 'В крепость', 'gold') + btn('coven', 'Ковен')}</div>
+ ${practice ? msg('Тренировка · коллекция не меняется') : `<h3>${icon('soul')} ${t.souls}　${icon('chest', 'Добыча')} ${t.loot.length}　${icon('ash')} ${t.ash}</h3>${strip(t.team, t.hp)}<div class="loot">${t.loot.map((x) => '<div>' + pet(x.n) + names[x.n] + '<br>' + classLabel(x) + '</div>').join('')}</div>`}
+ <section><h2>Разбор боёв</h2>${t.battles.map((b, i) => breakdown(t, b, i)).join('') || 'Выход без боя'}</section>`;
+}
+function historyView() {
+    return ('<h1>Хроника</h1>' +
+        btn('journal', 'Журнал отбора') +
+        table(['Район', 'Отряд', 'Результат', ''], db.history.map((t, i) => [
+            realms[t.q],
+            t.team.map((p) => names[p.n]).join(' · '),
+            t.type + ' · ' + t.souls + ' душ',
+            btn('review:' + i, 'Разбор'),
+        ])));
 }
 function landscape() {
-    let seed = 668 + chapter * 9 + (phase === 'road' ? run.s * 74 : 0), rand = (n) => {
+    let seed = 668 + chapter * 9 + 0, rand = (n) => {
         seed = (seed * 16807) % 2147483647;
         return seed % n | 0;
     };
@@ -2008,13 +2259,13 @@ function landscape() {
         out += rect(rand(960), 263 + rand(56), rand(45), 1 + rand(4), '#26212b');
     for (let i = 0; i < 90; i++)
         out += rect(rand(960), 150 + rand(155), 1 + rand(3), 2, '#ee945799');
-    if (phase === 'road' && run.s === 2) {
+    if (view === 'map' && chapter === 2) {
         for (let i = 0; i < 960; i += 68)
             out += rect(i, 0, 7, 260, '#100d17aa');
         for (let i of [25, 118])
             out += rect(0, i, 960, 9, '#17121bdd');
     }
-    if (phase === 'road' && run.s === 5) {
+    if (view === 'map' && chapter === 3) {
         for (let x of [70, 380, 690]) {
             out +=
                 '<path d="M' +
@@ -2026,1617 +2277,1155 @@ function landscape() {
     }
     return out + '</svg>';
 }
-let offspringId = null, reserve = null;
-let book = {}, tier = 0, pending = null, recent = null, round = 0, saveOk = true, step = 0, serial = 0, migrated = '';
-const saveKey = 'evoArenaCoven3', count = () => Object.keys(book).length;
-const ids = (t) => Object.keys(book)
-    .map(Number)
-    .filter((i) => rank(book[i].n) === t);
-const tag = (i) => names[book[i].n];
-const same = (n) => ids(rank(n)).filter((i) => book[i].n === n);
-function storePet(p) {
-    book[serial] = p;
-    return serial++;
-}
 function save() {
     if (practice)
         return;
     try {
-        localStorage.setItem(saveKey, JSON.stringify({
-            combatStats: true,
-            brood,
-            book: Object.entries(book).map(([i, p]) => [+i, p.n, p.g, p.origin, p.chest, p.power]),
-            serial,
-            hero,
-            chapter,
-            cleared,
-            records,
-            loot,
-            echoes,
-            tier,
-            round,
-            recent,
-            reserve,
-            firstPower,
-            journal,
-            seals,
-            marks,
-            backlog,
-        }));
+        db.chapter = chapter;
+        localStorage.setItem(saveKey, JSON.stringify(db));
     }
     catch {
-        saveOk = false;
+        note('Не удалось сохранить прогресс. Проверь доступ к хранилищу.');
     }
 }
 function restore() {
+    freshDB();
     try {
-        let current = localStorage.getItem(saveKey), data = JSON.parse(current || localStorage.getItem('evoArenaNight1'));
-        if (!data?.book?.length)
-            return;
-        // Автосохранение старой, ещё не начатой игры не должно выдавать лишних героев.
-        if (!data.round &&
-            !data.cleared &&
-            !data.loot &&
-            !data.echoes &&
-            !data.hero &&
-            data.book.length === (current ? 3 : 5) &&
-            data.book.every((row, i) => row[current ? 1 : 0] === i && !row[current ? 3 : 2] && !row[current ? 4 : 3]))
-            return;
-        book = {};
-        serial = 0;
-        records = [0, 0, 0, 0].map((x, i) => data.records?.[i] || 0);
-        echoes = data.echoes || 0;
-        cleared = data.cleared || 0;
-        chapter = data.chapter || 0;
-        round = data.round || 0;
-        if (current) {
-            brood = data.brood || null;
-            seals = data.seals || [0, 0];
-            marks = data.marks || marks;
-            backlog = data.backlog || [];
-            journal = Array.isArray(data.journal) ? data.journal.slice(0, 12) : [];
-            reserve = data.reserve || null;
-            firstPower = data.firstPower ?? true;
-            for (let [i, n, g, o, c, power] of data.book) {
-                if (rank(n) < 0 || ids(rank(n)).length >= 10)
-                    continue;
-                book[i] = creature(n, g, o, power);
-                book[i].chest = c;
-            }
-            serial = Math.max(data.serial || 0, 1 + Math.max(...Object.keys(book).map(Number)));
-            if (!data.combatStats) {
-                migrated = 'Коллекция перенесена. Характеристики пересчитаны по новой шкале тиров.';
-                journal = journal.map((x) => ({ ...x, g: startingStats(x.g, x.n) }));
-            }
-            hero = book[data.hero] ? data.hero : +Object.keys(book)[0];
-            tier = data.tier;
-            recent = book[data.recent] ? data.recent : null;
-            loot = data.loot || null;
-        }
+        const latest = JSON.parse(localStorage.getItem(saveKey));
+        if (latest)
+            db = latest;
         else {
-            // Старая коллекция остаётся под прежним ключом. В новую сначала попадают
-            // выбранный спутник и сохранённые виды, затем наиболее высокие старые тиры.
-            const convert = (n) => (rank(n) >= 0 ? n : species(Math.floor(n / 15))[(n % 5) % 3]);
-            const priority = (n) => (n === data.hero ? 1000 : 0) + (rank(n) >= 0 ? 100 : 0) + n;
-            let excess = 0;
-            for (let [n, g, o, c] of data.book.sort((a, b) => priority(b[0]) - priority(a[0]))) {
-                let target = convert(n);
-                if (ids(rank(target)).length === 10) {
-                    excess++;
-                    continue;
+            const old = JSON.parse(localStorage.getItem('lastBellSchool1'));
+            if (old?.list?.length || old?.brood) {
+                for (const k of [
+                    'list',
+                    'reserve',
+                    'brood',
+                    'serial',
+                    'ash',
+                    'chapter',
+                    'open',
+                    'records',
+                    'marks',
+                    'seals',
+                    'attempts',
+                    'lessons',
+                ])
+                    if (old[k] != null)
+                        db[k] = old[k];
+                const transfer = (p) => {
+                    const dna = emptyDNA();
+                    p.dna.forEach((v, j) => (dna[[0, 1, 2, 3, 4, 5, 6, 7, 8, 25][j]] = v));
+                    return { ...p, dna, skill: p.n % 3, known: {}, tested: false };
+                };
+                db.classStats = false;
+                db.list = db.list.map(transfer);
+                db.reserve = db.reserve.map(transfer);
+                if (db.brood) {
+                    db.brood.children = db.brood.children.map(transfer);
+                    db.brood.pair = db.brood.pair.map(transfer);
+                    db.brood.forecast = null;
                 }
-                if (o) {
-                    o.src = o.src.map(convert);
-                    o.parents = o.parents.map(convert);
-                }
-                let i = storePet(creature(target, g, o));
-                book[i].chest = c;
-                if (n === data.hero)
-                    hero = i;
+                db.squad = [...new Set([old.hero, ...db.list.map((p) => p.uid)])]
+                    .filter((i) => db.list.some((x) => x.uid === i))
+                    .slice(0, 3);
+                db.intro = false;
+                // Новые союзники помогают начать отряд при переходе с одиночной кампании.
+                if (!db.brood)
+                    while (db.squad.length < 3) {
+                        const p = recruit(db.squad.length);
+                        db.list.push(p);
+                        db.squad.push(p.uid);
+                    }
+                note('Коллекция перенесена. Предыдущая кампания сохранена отдельно.');
             }
-            echoes += excess;
-            tier = rank(book[hero].n);
-            migrated =
-                'Коллекция перенесена. Прежние гены распределены между девятью видами.' +
-                    (excess ? ' За лишние экземпляры получено пепла: ' + excess + '.' : '');
-            loot = data.loot ? drawPrize(data.loot.q) : null;
         }
     }
     catch {
-        saveOk = false;
+        note('Не удалось прочитать сохранение');
     }
-}
-function restart(first = false) {
-    brood = null;
-    journal = [];
-    resetQuest();
-    book = {};
-    serial = 0;
-    offspringId = null;
-    reserve = null;
-    tier = 0;
-    recent = null;
-    round = 0;
-    pending = null;
-    migrated = '';
-    storePet(creature(0, [120, 28, 12, 6]));
-    parents = [];
-    mode = 'half';
-    phase = 'home';
-    resetPlan();
-    if (first)
-        restore();
-    save();
-    render();
-    if (brood)
-        return selectChild();
-    if (reserve) {
-        pending = creature(reserve.n, reserve.g, reserve.origin);
-        fullTier();
-    }
-}
-const schemes = ['half', 'alt', 'edge'], schemeNames = ['По половине', 'Через один ген', 'Крайние гены'];
-// Хромосома — четыре базовые боевые характеристики. Отдельных очков нет.
-const caps = [
-    [210, 52, 22, 16],
-    [252, 62, 26, 19],
-    [302, 75, 31, 23],
-];
-const oddsByPair = {
-    '00': [64, 35, 1],
-    '01': [60, 35, 5],
-    '02': [55, 30, 15],
-    '11': [0, 60, 40],
-    '12': [0, 65, 35],
-    '22': [0, 0, 100],
-};
-function weighted(weights, roll = rnd(100)) {
-    let i = 0;
-    while (i < weights.length - 1 && roll >= weights[i])
-        roll -= weights[i++];
-    return i;
-}
-function tierWeights(pair) {
-    const [a, b] = pair.map((p) => rank(p.n)).sort((x, y) => x - y);
-    if (useSeal && a === b && seals[a] > 0)
-        return a === 0 ? [0, 100, 0] : [0, 0, 100];
-    return oddsByPair['' + a + b];
-}
-function odds(pair) {
-    const weights = tierWeights(pair);
-    return ('<div class="odds">' +
-        weights.map((v, i) => (v ? '<span>Тир ' + ranks[i] + '<b>' + v + '%</b></span>' : '')).join('') +
-        '</div>');
-}
-function crossGenes(pair, rule) {
-    const mask = rule === 'half' ? [0, 0, 1, 1] : rule === 'alt' ? [0, 1, 0, 1] : [0, 1, 1, 0];
-    return { mask, raw: mask.map((k, i) => pair[k].g[i]) };
-}
-let brood = null;
-const changes = [-15, -5, 0, 10, 20, 30], weights = [10, 15, 25, 25, 20, 5];
-function alter(raw, t, j, rate) {
-    return raw.map((v, k) => {
-        const change = k === j && rate ? Math.sign(rate) * Math.max(1, Math.round((v * Math.abs(rate)) / 100)) : 0;
-        return Math.min(caps[t][k], Math.max(1, v + change));
-    });
-}
-function variation(o) {
-    if (o.axis === undefined)
-        return 'Прежний бонус +' + o.rate + '%';
-    return o.rate ? traits[o.axis] + ' ' + (o.rate > 0 ? '+' : '') + o.rate + '%' : 'Без числовой мутации';
-}
-function preview(pair, rule = mode) {
-    const { mask, raw } = crossGenes(pair, rule);
-    const low = tierWeights(pair).findIndex(Boolean);
-    return (table(['Признак', 'А', 'Б', 'Источник', 'Основа'], traits.map((label, j) => [
-        label,
-        ...pair.map((p, k) => (mask[j] === k ? '<b class="rise">' + p.g[j] + '</b>' : p.g[j])),
-        mask[j] ? 'Б' : 'А',
-        raw[j],
-    ])) +
-        '<small>Это первый кандидат до мутации. У каждого может измениться один признак. «Второе сердце» добавляет 12% HP отдельно.</small>' +
-        (raw.some((v, i) => v > caps[low][i])
-            ? '<div class="note">При выпадении младшего тира предел ограничит часть характеристик.</div>'
-            : ''));
-}
-// Все трое одного тира. Игрок задаёт первую маску, ещё две берём без повторения.
-function evolve() {
-    if (brood || parents.length !== 2 || parents[0] === parents[1] || parents.some((i) => !book[i]))
-        return;
-    const pair = parents.map((i) => book[i]), base = rank(pair[0].n), t = weighted(tierWeights(pair));
-    const first = schemes.indexOf(mode), rest = [0, 1, 2, 3, 4, 5].filter((i) => i !== first);
-    const masks = [first, rest.splice(rnd(rest.length), 1)[0], rest[rnd(rest.length)]];
-    const lineage = pair.map((p) => p.power), scores = pair.map((p) => fitness(p)), looks = species(t).slice();
-    const candidates = masks.map((index) => {
-        const rule = schemes[index % 3], mask = crossGenes(pair, rule).mask.map((k) => (index < 3 ? k : 1 - k));
-        const raw = mask.map((k, j) => pair[k].g[j]), axis = rnd(4), rate = changes[weighted(weights)], n = looks.splice(rnd(looks.length), 1)[0];
-        const o = {
-            mask,
-            raw,
-            axis,
-            rate,
-            rule,
-            reverse: index >= 3,
-            original: n,
-            area: chapter,
-            lineage,
-            scores,
-            parents: pair.map((p) => p.n),
-            actual: pair.map((p) => p.v.slice()),
-            power: rollPower(lineage),
-            sequence: round + 1,
-        };
-        return creature(n, alter(raw, t, axis, rate), o);
-    });
-    if (useSeal && base === rank(pair[1].n) && seals[base] > 0)
-        seals[base]--;
-    useSeal = false;
-    // Блокируем пару и сохраняем результаты до выбора, включая случай пустой коллекции.
-    brood = { ids: parents.slice(), candidates };
-    save();
-    selectChild();
-}
-function selectChild() {
-    const { candidates } = brood, q = candidates[0].origin.area;
-    popup('<div class="stack"><div class="eyebrow">' +
-        realms[q] +
-        '　 /　 Тир ' +
-        ranks[rank(candidates[0].n)] +
-        '</div><h2>Оставь одного потомка</h2>' +
-        '<p>Первый следует твоей схеме. У двух других иное наследование. Сравни финиш сейчас и признаки, которые пригодятся в следующем поколении.</p>' +
-        '<div class="candidates">' +
-        candidates
-            .map((p, i) => {
-            const o = p.origin, v = fitness(p, q);
-            return ('<section>' +
-                pet(p.n) +
-                '<h3>' +
-                names[p.n] +
-                '</h3><small>' +
-                (i ? 'Вариант ' + (i + 1) : 'Твоя схема') +
-                ' · ' +
-                (o.reverse ? 'Б × А' : 'А × Б') +
-                '</small>' +
-                '<b>' +
-                schemeNames[schemes.indexOf(o.rule)] +
-                '</b>' +
-                badge(p) +
-                '<strong class="' +
-                (o.rate < 0 ? 'bad' : o.rate ? 'rise' : '') +
-                '">' +
-                variation(o) +
-                '</strong>' +
-                traits
-                    .map((name, j) => line(name + ' · ' + (o.mask[j] ? 'Б' : 'А'), (o.raw[j] === p.v[j] ? '' : o.raw[j] + ' → ') + p.v[j]))
-                    .join('') +
-                '<div class="result"><small>Оптимум по Беллману</small><b>' +
-                resultText(v) +
-                '</b><small>' +
-                comparison(v, Math.max(...o.scores)) +
-                '</small></div>' +
-                btn('pickChild:' + i, 'Оставить · ' + names[p.n], 'gold wide') +
-                '</section>');
-        })
-            .join('') +
-        '</div><small>А — ' +
-        names[candidates[0].origin.parents[0]] +
-        ', Б — ' +
-        names[candidates[0].origin.parents[1]] +
-        '. Показатели справа учитывают и боевую особенность. После выбора родители и два остальных кандидата исчезнут.</small></div>');
-}
-function pickChild(i) {
-    if (!brood?.candidates[i])
-        return;
-    const child = brood.candidates[i], n = child.n, t = rank(n);
-    for (const key of brood.ids)
-        delete book[key];
-    brood = null;
-    parents = [];
-    round++;
-    resetPlan();
-    offspringId = null;
-    if (ids(t).length < 10) {
-        recordChild(child);
-        offspringId = storePet(child);
-        hero = recent = offspringId;
-    }
-    else {
-        reserve = { n, g: child.g, origin: child.origin };
-        if (!book[hero])
-            hero = ids(t)[0];
-        if (!book[recent])
-            recent = null;
-    }
-    pending = creature(n, child.g.slice(), { ...child.origin });
-    tier = t;
-    save();
-    render();
-    reveal();
-}
-function growthSide(pair) {
-    const t = rank(pair[0].n), seal = t === rank(pair[1].n) && seals[t] > 0;
-    return (btn('swapPair', 'Поменять А и Б местами', 'tiny') +
-        '<div class="eyebrow">Тир потомка</div>' +
-        odds(pair) +
-        (seal
-            ? btn('seal', useSeal
-                ? '✓ Печать активна · снять'
-                : 'Печать ' + ranks[t] + ' → ' + ranks[t + 1] + ' · ' + seals[t], useSeal ? 'gold wide' : 'wide') + '<small>Гарантирует +1 тир для двух родителей одного тира.</small>'
-            : '') +
-        inheritanceView() +
-        btn('pairLab', 'Сравнить 6 вариантов', 'gold wide'));
-}
-function geneTable(p) {
-    const o = p.origin;
-    if (!o?.mask)
-        return table(traits, [p.v]);
-    const limits = caps[rank(p.n)];
-    return ('<div class="evoDelta">' +
-        traits
-            .map((name, j) => {
-            const d = p.g[j] - o.raw[j], source = o.mask[j];
-            return ('<div><small>' +
-                name +
-                ' · ' +
-                (source ? 'Б' : 'А') +
-                '</small><strong>' +
-                o.raw[j] +
-                ' → ' +
-                p.g[j] +
-                '</strong><b class="' +
-                (d < 0 ? 'bad' : 'rise') +
-                '">' +
-                (d > 0 ? '+' : '') +
-                d +
-                (p.g[j] === limits[j] ? ' · предел' : '') +
-                '</b></div>');
-        })
-            .join('') +
-        '</div>' +
-        table(['В бою', ...traits], [
-            ...o.actual.map((v, k) => [(k ? 'Б · ' : 'А · ') + names[o.parents[k]], ...v]),
-            [
-                'Потомок',
-                ...p.v.map((v, j) => v > Math.max(...o.actual.map((x) => x[j])) ? '<b class="rise">' + v + '</b>' : v),
-            ],
-        ]) +
-        '<small>Сверху — изменение к унаследованной основе. В таблице учтены мутации. Зелёным выделены характеристики выше обоих родителей.</small>');
-}
-function geneReport(p) {
-    const o = p.origin;
-    if (!o?.mask)
-        return '';
-    const q = o.area, baseline = Math.max(...o.scores), now = fitness(p, q);
-    return ('<div class="lineage"><div class="eyebrow">' +
-        realms[q] +
-        ' · Беллман</div><h3>' +
-        comparison(now, baseline) +
-        '</h3>' +
-        line('Лучший родитель', resultText(baseline)) +
-        line('Потомок', resultText(now)) +
-        '</div>');
-}
-function childView() {
-    const p = pending, o = p.origin, n = p.n;
-    popup('<div class="eyebrow">Скрещивание · тир ' +
-        ranks[rank(n)] +
-        '</div><div class="line newborn">' +
-        pet(n) +
-        '<div><h2>' +
-        names[n] +
-        '</h2><strong class="rise">' +
-        variation(o) +
-        '</strong><br>' +
-        badge(p, true) +
-        '</div></div>' +
-        geneTable(p) +
-        geneReport(p) +
-        '<p>' +
-        (reserve ? 'Тир заполнен. Выбери замену.' : 'Потомок уже в коллекции.') +
-        (o.price ? ' Смена облика стоит 2 пепла.' : '') +
-        '</p>' +
-        btn('collect', reserve ? 'Выбрать замену' : 'Готово', 'gold wide') +
-        btn('steer', 'Сменить облик · 2 пепла', 'wide', echoes < 2));
-}
-// Для конкретной особи фитнес равен ценности начального состояния.
-// В расчёте математического ожидания поражение приносит ноль.
-let journal = [];
-function recordChild(p) {
-    const o = p.origin;
-    if (!o?.sequence)
-        return;
-    const row = {
-        id: o.sequence,
-        q: o.area,
-        parents: o.parents,
-        rule: o.rule,
-        n: p.n,
-        g: p.v,
-        baseline: Math.max(...o.scores),
-        score: fitness(p, o.area),
-    };
-    journal = [row, ...journal.filter((x) => x.id !== row.id)].slice(0, 12);
-}
-function journalView() {
-    popup('<div class="stack"><div class="eyebrow">Ковен · последние 12 скрещиваний</div><h2>Журнал отбора</h2><p>Обе оценки относятся к району, выбранному при скрещивании. Сравнивай результаты в одинаковых условиях.</p>' +
-        table([
-            '№ / район',
-            'Пара / схема',
-            'Потомок / HP · атака · скорость · броня',
-            'Лучший родитель',
-            'Потомок',
-        ], journal.map((x) => [
-            x.id + ' · ' + realms[x.q],
-            x.parents.map((n) => names[n]).join(' × ') + '<br>' + schemeNames[schemes.indexOf(x.rule)],
-            names[x.n] + '<br>' + genome(x.g),
-            resultText(x.baseline),
-            resultText(x.score),
-        ])) +
-        '</div>');
-}
-const scores = new Map();
-const genome = (g) => g.join(' · ');
-function fitness(p, q = chapter) {
-    const key = [q, ...p.v, p.power].join('/');
-    if (!scores.has(key)) {
-        const model = rulesFor(() => p, () => q, new Map());
-        const v = model.solve(model.fresh());
-        if (scores.size > 4000)
-            scores.clear();
-        scores.set(key, Number.isFinite(v) ? v : 0);
-    }
-    return scores.get(key);
-}
-const resultText = (v) => (v ? value(v) : 'Нет победы');
-const rating = (p) => resultText(fitness(p));
-const comparison = (x, y) => x === y ? 'На уровне лучшего родителя' : x > y ? 'Лучше обоих родителей' : 'Слабее лучшего родителя';
-const asPct = (x) => x <= 0
-    ? '0%'
-    : x >= 1 - 1e-9
-        ? '100%'
-        : x < 0.0001
-            ? '<0,01%'
-            : x > 0.9999
-                ? '>99,99%'
-                : +(100 * x).toFixed(2) + '%';
-function possibilities(pair) {
-    const lineage = pair.map((p) => p.power), mut = chance(lineage) / 100, available = lineage.filter(Boolean);
-    const powersPool = available.length ? available : powerKeys;
-    const powerOdds = new Map([[null, 1 - mut]]);
-    for (const key of powersPool)
-        powerOdds.set(key, (powerOdds.get(key) || 0) + mut / powersPool.length);
-    const out = [];
-    // Вид внутри тира меняет только облик. Объединяем три равновероятных вида.
-    tierWeights(pair).forEach((amount, t) => {
-        if (amount)
-            for (const [power, w] of powerOdds)
-                for (let j = 0; j < changes.length; j++) {
-                    const prob = (w * amount * weights[j]) / 10000, axisCount = changes[j] ? 4 : 1;
-                    if (prob)
-                        for (let axis = 0; axis < axisCount; axis++)
-                            out.push({ n: species(t)[0], t, rate: changes[j], axis, power, prob: prob / axisCount });
-                }
-    });
-    return out;
-}
-// Перебираем исходы с их вероятностями. Между порциями отдаём управление браузеру.
-async function expectation(g, out, q, baseline, alive) {
-    let win = 0, souls = 0, better = 0, health = 0, last = performance.now();
-    for (const x of out) {
-        if (!alive())
-            return null;
-        const v = fitness(creature(x.n, alter(g, x.t, x.axis, x.rate), null, x.power), q);
-        if (v)
-            win += x.prob;
-        if (v > baseline)
-            better += x.prob;
-        souls += Math.floor(v / 1000) * x.prob;
-        health += (v % 1000) * x.prob;
-        if (performance.now() - last > 35) {
-            await new Promise((r) => setTimeout(r, 0));
-            last = performance.now();
+    if (!db.classStats) {
+        // Текущий бой и записи прошлых боёв продолжают использовать исходный снимок.
+        const all = [...db.list, ...db.reserve, ...(db.brood?.children || []), ...(db.trip?.loot || [])];
+        for (const p of all) {
+            const base = profile(skill(p), rank(p.n));
+            p.g = p.g.map((v, j) => limitGene(v, base[j]));
+            applyStats(p);
+            p.known = {};
         }
+        db.forecasts = {};
+        db.classStats = true;
     }
-    return { win, souls, better, hp: win ? health / win : 0 };
+    if (!db.tierRules) {
+        // Не меняем классы уже заработанных бойцов и не переписываем начатые бои.
+        if (db.intro && db.list.length === 1) {
+            db.list.push(recruit(1), recruit(2));
+            db.squad = db.list.map((p) => p.uid);
+        }
+        for (const p of [...db.list, ...db.reserve, ...(db.brood?.children || []), ...(db.trip?.loot || [])])
+            p.known = {};
+        db.forecasts = {};
+        db.tierRules = true;
+    }
+    if (!db.duskRules) {
+        const all = [
+            ...db.list,
+            ...db.reserve,
+            ...(db.brood?.children || []),
+            ...(db.brood?.pair || []),
+            ...(db.trip?.loot || []),
+            ...(db.trip?.team || []),
+        ];
+        for (const p of all) {
+            while (p.dna.length < features.length)
+                p.dna.push(0);
+            p.known = {};
+        }
+        db.forecasts = {};
+        db.duskRules = true;
+    }
+    chapter = db.chapter;
+    if (db.trip) {
+        session = db.trip;
+        if (session.enemy && session.s?.foe && session.node === session.fightNode) {
+            model = rulesFor(session.team, session.enemy);
+            const first = model.moves(room())[0];
+            unit = first !== -1 && room().hp[session.selected] ? session.selected : model.actor(room(), first);
+            view = 'road';
+        }
+        else
+            view = 'map';
+    }
+    else if (db.brood)
+        view = 'coven';
 }
-function parentTable(pair) {
-    return table(['Родитель', 'HP · атака · скорость · броня', 'Финиш'], pair.map((p, i) => [(i ? 'Б · ' : 'А · ') + names[p.n], genome(p.g), rating(p)]));
+const features = [
+    'Огненная кровь',
+    'Вечная мерзлота',
+    'Чистая кровь',
+    'Ядовитые когти',
+    'Второе сердце',
+    'Накопитель',
+    'Магический барьер',
+    'Хрупкость',
+    'Слабая воля',
+    'Каменная кожа',
+    'Бестелесность',
+    'Вампиризм',
+    'Разрушитель',
+    'Берсерк',
+    'Палач',
+    'Неотразимый',
+    'Неутомимый',
+    'Предвидение',
+    'Освободитель',
+    'Целитель',
+    'Очищение',
+    'Жертвенность',
+    'Горючесть',
+    'Истощение',
+    'Проклятая кровь',
+    'Кровоточивость',
+    'Трусость',
+    'Громоотвод',
+    'Латы',
+    'Натиск',
+    'Малокровие',
+    'Обморожение',
+    'Робость',
+];
+const effects = [
+    'Иммунитет к огню',
+    'Иммунитет к заморозке',
+    'Иммунитет к заражению',
+    'После удара яд наносит ещё 8 два хода',
+    '+12% здоровья',
+    '+1 сила отряду в начале боя',
+    'Блок защищает от стихий',
+    '−10% HP, +20% физического урона',
+    'Первый ход боя не даёт силы',
+    'Первый физический удар слабее на 70%',
+    'Переживает смертельный удар один раз',
+    'Лечит на 20% своего урона',
+    'Пробивает панцирь',
+    'Ниже 30% HP удваивает атаку',
+    'Цель ниже 35% HP получает ×1,5',
+    'Иммунитет к отражению',
+    'Может ходить дважды подряд',
+    'Блок отдыхает на ход меньше',
+    'Игнорирует цепи',
+    'При блоке лечит союзников на 16',
+    'При смене очищает себя от ожога и яда',
+    'При гибели лечит отряд на 26',
+    'Двойной урон огня',
+    'Усталость два хода',
+    'Не может лечиться',
+    '+30% урона от яда и ожога',
+    'Ниже 30% HP не действует',
+    'Буря наносит половину урона',
+    'Пробитие наносит половину урона',
+    '+35% урона на первом ходу отряда',
+    'При здоровье ниже половины урон падает на 40%',
+    'Двойной урон льда и три хода заморозки',
+    'Безмолвие длится четыре хода',
+];
+const flaw = (i) => i === 7 || i === 8 || (i >= 22 && i <= 26) || i >= 30;
+const dominant = (i) => !flaw(i) && ![4, 10, 16, 19, 21].includes(i);
+const expressed = (p, i) => p.dna[i] >= (dominant(i) ? 1 : 2);
+function active(p, i) {
+    if (!expressed(p, i))
+        return false;
+    if (flaw(i))
+        return true;
+    // Одновременно проявляются только первые три положительных признака.
+    let n = 0;
+    for (let k = 0; k < i; k++)
+        if (!flaw(k) && expressed(p, k))
+            n++;
+    return n < 3;
 }
-async function pairLab(confirm = false) {
-    if (parents.length !== 2)
-        return;
-    const pair = parents.map((i) => book[i]), q = chapter, baseline = Math.max(...pair.map((p) => fitness(p))), out = possibilities(pair);
-    const rows = Array.from({ length: confirm ? 1 : 6 }, (_, i) => {
-        const side = i < 3 ? pair : [...pair].reverse(), rule = confirm ? mode : schemes[i % 3];
-        return { rule, ...crossGenes(side, rule) };
-    });
-    popup('<div class="stack"><div class="eyebrow">' +
-        realms[q] +
-        ' · ' +
-        bosses[q] +
-        '</div><h2>' +
-        (confirm ? 'Перед скрещиванием' : 'Какую схему выбрать?') +
-        '</h2>' +
-        parentTable(pair) +
-        (confirm
-            ? preview(pair) + odds(pair)
-            : '<small>А × Б — текущий порядок. Б × А меняет родителей местами. Указана основа до мутации. Первый всегда передаёт здоровье.</small>') +
-        '<div id="variants"></div><small>Победа — шанс пройти район. Души — среднее с учётом поражений. HP — средний остаток при победе. «Лучше» — шанс превзойти финиш лучшего родителя. Это прогноз для первого кандидата. Учтены тир и оба вида мутаций. Каждый вариант проходит район оптимально.</small>' +
-        (confirm ? '<div id="prediction"></div>' : '') +
-        '</div>');
-    const box = id('variants'), alive = () => id('modal').open && id('variants') === box;
-    const display = () => {
-        box.innerHTML = table(['Пара', 'Схема', 'Основа', 'Победа', 'Души', 'HP', 'Лучше', ...(confirm ? [] : [''])], rows.map((r, i) => [
-            i < 3 ? 'А × Б' : 'Б × А',
-            schemeNames[schemes.indexOf(r.rule)],
-            genome(r.raw),
-            r.est ? asPct(r.est.win) : '…',
-            r.est ? r.est.souls.toFixed(2) : '…',
-            r.est && r.est.win ? r.est.hp.toFixed(1) : '—',
-            r.est ? asPct(r.est.better) : '…',
-            ...(confirm ? [] : [btn('useRule:' + i, 'Выбрать', 'tiny')]),
-        ]));
+const skill = (p) => p.skill ?? p.n % 3;
+const emptyDNA = () => Array(features.length).fill(0);
+// В порядке справочника классов. HP, атака, скорость, броня.
+const classProfiles = [
+    [92, 46, 16, 4], // Штурмовик
+    [86, 20, 22, 4], // Целитель
+    [156, 23, 10, 14], // Защитник
+    [94, 22, 20, 5], // Некромант
+    [106, 40, 13, 5], // Берсерк
+    [98, 31, 18, 5], // Алхимик
+    [82, 21, 24, 3], // Хрономант
+    [116, 30, 15, 9], // Инквизитор
+];
+function profile(role, t) {
+    return classProfiles[role].map((v) => Math.round(v * [1, 1.2, 1.44][t]));
+}
+function limitGene(value, base) {
+    return Math.max(Math.round(base * 0.8), Math.min(Math.round(base * 1.3), Math.round(value)));
+}
+function compatible(a, b) {
+    return !!a && !!b && a.uid !== b.uid && skill(a) === skill(b);
+}
+function validPair(pair) {
+    return pair.length === 2 && compatible(pair[0], pair[1]) && pair.every((p) => db.list.includes(p));
+}
+function partners(p) {
+    return db.list.filter((b) => compatible(p, b));
+}
+function applyStats(p) {
+    p.v = p.g.slice();
+    p.v[0] = Math.ceil(p.g[0] * (active(p, 4) ? 1.12 : 1) * (active(p, 7) ? 0.9 : 1));
+}
+const schemes = ['По половине', 'Через один ген', 'Крайние гены'];
+const maskFor = (i) => [
+    [0, 0, 1, 1],
+    [0, 1, 0, 1],
+    [0, 1, 1, 0],
+][i % 3].map((k) => (i >= 3 ? 1 - k : k));
+function creature(n, g, dna, uid = db.serial++, role = rollRole(rank(n))) {
+    if (!roleWeights[rank(n)]?.[role])
+        throw new Error('Класс недоступен на этом тире');
+    const p = {
+        n,
+        g,
+        dna,
+        uid,
+        skill: role,
+        v: g.slice(),
+        family: [],
+        gen: 0,
+        tested: false,
+        known: {},
     };
-    display();
-    if (confirm) {
-        id('prediction').innerHTML =
-            '<div class="stack"><small>Будут созданы три кандидата одного тира. Первый получит выбранную схему, ещё двое — другие. Отменить скрещивание или вернуть родителей после подтверждения нельзя.</small>' +
-                btn('confirmPair', 'Скрестить и выбрать одного из трёх', 'gold wide') +
-                '</div>';
-    }
-    for (const r of rows) {
-        r.est = await expectation(r.raw, out, q, baseline, alive);
-        if (!alive())
-            return;
-        display();
-    }
-}
-function goalPanel() {
-    const el = elements[chapter];
-    return ('<div class="panel stack"><div class="spread"><div><div class="eyebrow">Цель отбора · скрещиваний ' +
-        round +
-        '</div><h2>' +
-        bosses[chapter] +
-        '</h2></div><select id="targetArea" aria-label="Район для отбора">' +
-        realms
-            .map((name, i) => '<option value="' +
-            i +
-            '" ' +
-            (i === chapter ? 'selected' : '') +
-            (i > cleared ? ' disabled' : '') +
-            '>' +
-            name +
-            (i > cleared ? ' · закрыт' : '') +
-            '</option>')
-            .join('') +
-        '</select></div>' +
-        '<div class="spread"><span style="color:' +
-        el[5] +
-        '">' +
-        el[0] +
-        ' · уязвимость — ' +
-        powers[el[1]][0] +
-        ' (+35%)</span>' +
-        btn('trainLab', 'Как сравнивать?', 'tiny') +
-        '</div>' +
-        '<small>Фитнес — лучший финиш во всём районе. Сначала сравни души, при равенстве — оставшиеся HP. Отбор и поход используют один и тот же расчёт Беллмана.</small></div>');
-}
-function rankedList(list) {
-    const ordered = list.slice().sort((a, b) => fitness(book[b]) - fitness(book[a]));
-    return ('<div class="panel stack"><div class="spread"><h2>Отбор · ' +
-        realms[chapter] +
-        '</h2>' +
-        btn('trainLab', 'Показать отбор', 'tiny') +
-        '</div>' +
-        table(['Существо', 'HP · атака · скорость · броня', 'Против босса', 'Лучший финиш', ''], ordered.map((i) => {
-            const p = book[i], eff = matchup(p);
-            return [
-                tag(i),
-                genome(p.v),
-                eff > 0 ? '+35%' : eff < 0 ? '−20%' : 'Обычно',
-                rating(p),
-                btn('champion:' + i, 'В крепость', 'tiny'),
-            ];
-        })) +
-        '<small>Выбери спутника для похода или нажми на карточки выше, чтобы скрестить пару. «Нет победы» означает, что даже оптимальные ходы не спасут это существо в выбранном районе.</small></div>');
-}
-function showSpecies(t) {
-    const list = species(t);
-    popup('<div class="eyebrow">Все виды · тир ' +
-        ranks[t] +
-        '</div><h2>Открыто ' +
-        list.filter((n) => same(n).length).length +
-        ' из 3</h2><div class="speciesList">' +
-        list
-            .map((n) => {
-            const num = same(n).length;
-            return ('<div class="speciesRow">' +
-                pet(n) +
-                '<div><h3>' +
-                names[n] +
-                '</h3><small>' +
-                gift(n) +
-                '</small></div><b class="' +
-                (num ? 'ok' : '') +
-                '">' +
-                (num ? 'В наличии: ' + num : 'Не открыт') +
-                '</b></div>');
-        })
-            .join('') +
-        '</div><p>Вид определяет облик. Сила зависит от наследования, тира и мутации.</p>');
-}
-let revealTimer = null;
-function reveal() {
-    const delta = Math.max(0, rank(pending.n) - Math.min(...pending.origin.parents.map(rank)));
-    const colours = ['#bcafb0', '#7ddcff', '#ffbd55'], time = [1200, 1750, 2200][delta];
-    const sparks = Array.from({ length: [4, 20, 48][delta] }, (_, i) => {
-        let angle = i * 137.508, r = 40 + ((i * 41) % 54) * (delta + 1) * 0.7;
-        return ('<i style="--dx:' +
-            Math.round(Math.cos(angle) * r) +
-            'px;--dy:' +
-            Math.round(Math.sin(angle) * r) +
-            'px;--delay:' +
-            (i % 6) * 23 +
-            'ms"></i>');
-    }).join('');
-    const inscription = variation(pending.origin);
-    popup('<div class="summon level' +
-        delta +
-        '" style="--light:' +
-        colours[delta] +
-        ';--duration:' +
-        time +
-        'ms"><div class="eyebrow">Ковен · Скрещивание</div><div class="ritual">' +
-        '<div class="orbit"></div><div class="orbit inner"></div>' +
-        pending.origin.parents.map((n, k) => pet(n, 'source source' + k)).join('') +
-        '<div class="flare"></div>' +
-        sparks +
-        pet(pending.n, 'spawn') +
-        '</div><div class="inscription"><h2>' +
-        inscription +
-        '</h2><b>' +
-        names[pending.n] +
-        ' · тир ' +
-        ranks[rank(pending.n)] +
-        '</b></div>' +
-        btn('reveal', 'Пропустить', 'tiny') +
-        '</div>');
-    id('modal').classList.add('summoning');
-    if (!practice)
-        revealTimer = setTimeout(endReveal, matchMedia('(prefers-reduced-motion: reduce)').matches ? 650 : time + 400);
-}
-function endReveal() {
-    if (!id('modal').classList.contains('summoning'))
-        return;
-    clearTimeout(revealTimer);
-    id('modal').classList.remove('summoning');
-    childView();
-}
-function fullTier() {
-    const p = pending, t = rank(p.n);
-    popup('<div class="eyebrow">Тир ' +
-        ranks[t] +
-        ' · 10 / 10</div><h2>Кого заменить?</h2><p>Все места заняты. Сравни характеристики и выбери, с кем расстаться. Активного спутника можно заменить только потомком, который займёт его место.</p>' +
-        table(['Существо', 'HP', 'Атака', 'Скор.', 'Броня', ''], [
-            ['Новый · ' + names[p.n] + '<br>' + rating(p) + '<br>' + badge(p), ...p.v, ''],
-            ...ids(t).map((i) => [
-                tag(i) + '<br>' + rating(book[i]) + '<br>' + badge(book[i]),
-                ...book[i].v,
-                btn('replace:' + i, hero === i && p.chest ? 'Спутник' : 'Заменить', 'tiny', hero === i && p.chest),
-            ]),
-        ]) +
-        (p.chest
-            ? btn('ash', 'Оставить коллекцию и получить 1 пепел', 'gold wide')
-            : btn('release', 'Отпустить потомка за 1 пепел', 'wide')));
-}
-function confirmReplace(i) {
-    if (!pending || !book[i] || rank(book[i].n) !== rank(pending.n) || (hero === i && pending.chest))
-        return;
-    popup('<h2>Заменить ' +
-        tag(i) +
-        '?</h2><p>Этот экземпляр исчезнет. На его место придёт ' +
-        names[pending.n] +
-        '.</p>' +
-        btn('replaceYes:' + i, 'Подтвердить замену', 'gold wide') +
-        btn('backFull', 'Вернуться к списку', 'wide'));
-}
-function collect(replace = null) {
-    if (!pending)
-        return;
-    let p = pending, t = rank(p.n), dupe = same(p.n).length > 0;
-    if (!p.chest && offspringId !== null) {
-        // Сохранение изменений не создаёт вторую копию потомка.
-        if (!book[offspringId])
-            return;
-        book[offspringId] = p;
-        recordChild(p);
-        echoes -= p.origin.price || 0;
-        offspringId = null;
-        pending = null;
-        id('modal').close();
-        save();
-        render();
-        topView();
-        return;
-    }
-    if (!p.chest && !reserve)
-        return;
-    if (ids(t).length >= 10) {
-        if (replace === null)
-            return fullTier();
-        if (!ids(t).includes(replace) || (hero === replace && p.chest))
-            return;
-        delete book[replace];
-        if (recent === replace)
-            recent = null;
-        parents = parents.filter((i) => i !== replace);
-    }
-    let i = storePet(p);
-    pending = null;
-    if (p.chest) {
-        if (dupe)
-            echoes++;
-        firstPower = false;
-        nextLoot();
-        popup('<div class="reward"><div class="eyebrow">' +
-            (dupe ? 'Новый экземпляр · +1 пепел' : 'Новый вид') +
-            '</div>' +
-            pet(p.n) +
-            '<h2>' +
-            tag(i) +
-            ' · тир ' +
-            ranks[t] +
-            '</h2>' +
-            badge(p, true) +
-            '<p>В этом тире занято ' +
-            ids(t).length +
-            ' из 10 мест.</p></div>' +
-            table(traits, [p.v]) +
-            btn('champion:' + i, 'Выбрать спутником', 'gold wide') +
-            btn('breedLoot:' + i, 'В ковен', 'wide'));
-        return;
-    }
-    recordChild(p);
-    echoes -= p.origin.price || 0;
-    reserve = null;
-    recent = i;
-    hero = i;
-    parents = [];
-    resetPlan();
-    if (ids(tier).length < 2)
-        tier = t;
-    id('modal').close();
-    save();
-    render();
-    topView();
-}
-function creature(n, g, origin = null, power = origin?.power || null) {
-    if (g[0] < 50)
-        g = startingStats(g, n);
-    let p = { n, g, v: g.slice(), origin, power };
-    if (power === 'life')
-        p.v[0] = Math.ceil(p.v[0] * 1.12);
+    applyStats(p);
     return p;
 }
-const btn = (key, text, cl = '', off = false) => '<button data-do="' +
-    key +
-    '" class="' +
-    cl +
-    '" ' +
-    (off ? 'disabled' : '') +
-    '>' +
-    text +
-    '</button>';
-const meter = (v, m = 100) => '<div class="meter"><div style="width:' + (100 * v) / m + '%"></div></div>';
-const line = (a, b) => '<div class="spread"><span>' + a + '</span><b>' + b + '</b></div>';
-const table = (cols, rows) => '<div class="scroll"><table><thead><tr>' +
-    cols.map((t) => '<th>' + t + '</th>').join('') +
-    '</tr></thead><tbody>' +
-    rows.map((r) => '<tr>' + r.map((x) => '<td>' + x + '</td>').join('') + '</tr>').join('') +
-    '</tbody></table></div>';
-const who = (n) => '<div class="line">' + pet(n) + '<b>' + names[n] + '</b></div>';
-function popup(html) {
-    if (skipPractice)
+function relation(a, b) {
+    const A = new Set(a.family.flat()), B = new Set(b.family.flat());
+    if (A.has(b.uid) || B.has(a.uid))
+        return 1;
+    return [...A].filter((i) => B.has(i)).length / (new Set([...A, ...B]).size || 1);
+}
+function odds(pair, use) {
+    const [a, b] = pair.map((x) => rank(x.n)).sort();
+    if (use && a === b && db.seals[a] > 0 && a >= minimumTier(skill(pair[0])))
+        return a === 0 ? [0, 100, 0] : [0, 0, 100];
+    const weights = {
+        '00': [64, 35, 1],
+        '01': [60, 35, 5],
+        '02': [55, 30, 15],
+        '11': [0, 60, 40],
+        '12': [0, 65, 35],
+        '22': [0, 0, 100],
+    }['' + a + b];
+    // У ветеранов старого сохранения класс мог появиться раньше своего тира.
+    const floor = minimumTier(skill(pair[0]));
+    for (let t = 0; t < floor; t++) {
+        weights[floor] += weights[t];
+        weights[t] = 0;
+    }
+    return weights;
+}
+function weighted(weights) {
+    let roll = rnd(100);
+    return weights.findIndex((v) => (roll -= v) < 0);
+}
+const defectGenes = features.map((_, j) => j).filter(flaw);
+function kinRisk(kin) {
+    return kin >= 0.5 ? 75 : kin > 0.25 ? 50 : kin >= 0.1 ? 20 : 0;
+}
+function offspring(pair, rule, t, n, sim = false) {
+    if (pair.length !== 2 || !compatible(pair[0], pair[1]))
+        throw new Error('Нужны два разных бойца одного класса');
+    if (rank(n) !== t)
+        throw new Error('Вид не соответствует тиру');
+    const role = skill(pair[0]), base = profile(role, t), mask = maskFor(rule);
+    // При смене тира наследуется отклонение от нормы класса.
+    const raw = mask.map((k, j) => Math.round((pair[k].g[j] * base[j]) / profile(role, rank(pair[k].n))[j]));
+    const axis = rnd(4), rate = [-15, -5, 0, 10, 20, 30][weighted([10, 15, 25, 25, 20, 5])];
+    const g = raw.map((v, j) => limitGene(v +
+        (axis === j && rate ? Math.sign(rate) * Math.max(1, Math.round((v * Math.abs(rate)) / 100)) : 0), base[j]));
+    // Две копии в каждом локусе. Каждая родительская гамета передаёт одну.
+    const inherited = features.map((_, i) => pair.map((x) => +(rnd(2) < x.dna[i])));
+    const mutations = [];
+    const dna = inherited.map((bits, i) => {
+        const a = bits.slice();
+        if (rnd(100) < 3) {
+            mutations.push(i);
+            a[rnd(2)] ^= 1;
+        }
+        return sum(a);
+    });
+    const kin = relation(pair[0], pair[1]), risk = kinRisk(kin);
+    const defects = [];
+    if (rnd(100) < risk) {
+        const pool = defectGenes.slice();
+        const i = pool.splice(rnd(pool.length), 1)[0];
+        defects.push(i);
+        if (risk >= 50 && rnd(2))
+            defects.push(pool[rnd(pool.length)]);
+        defects.forEach((j) => (dna[j] = 2));
+    }
+    const x = creature(n, g, dna, sim ? 0 : undefined, role);
+    x.family = [
+        pair.map((y) => y.uid),
+        ...[0, 1].map((j) => [...new Set(pair.flatMap((y) => y.family[j] || []))]),
+    ];
+    x.gen = Math.max(...pair.map((y) => y.gen)) + 1;
+    x.origin = { mask, raw, axis, rate, mutations, inherited, defects, kin };
+    return x;
+}
+function result(v) {
+    if (v < WIN)
+        return 'Поражение';
+    const r = v - WIN;
+    return ('Победа · ' +
+        Math.floor(r / 20000) +
+        ' в живых · ' +
+        Math.floor((r % 20000) / 10) +
+        ' HP · ' +
+        (9 - (r % 10)) +
+        ' х.');
+}
+const fitMemo = new Map();
+function fitness(p, q = chapter) {
+    const key = [q, skill(p), ...p.v, ...features.map((_, i) => +active(p, i))].join();
+    if (!fitMemo.has(key)) {
+        if (fitMemo.size > 300)
+            fitMemo.clear();
+        // Одинаковая проверка каждой линии: одиночный бой против ослабленной копии босса.
+        const trial = encounter(q, 'boss');
+        trial.hp = Math.round(trial.hp * 0.72);
+        trial.scale *= 0.64;
+        const m = rulesFor([p], trial);
+        fitMemo.set(key, m.solve(m.fresh()));
+    }
+    return fitMemo.get(key);
+}
+function checkPet(i, kind) {
+    const p = findPet(i), cost = kind === 'test' ? 2 : 1;
+    if (!p || db.ash < cost || (kind === 'test' ? p.tested : p.known[chapter] != null))
         return;
-    id('modal').querySelector('form').hidden = !!(reserve || brood);
-    id('body').innerHTML = html;
-    if (!id('modal').open)
-        id('modal').showModal();
-    id('modal').scrollTop = 0;
+    db.ash -= cost;
+    if (kind === 'test')
+        p.tested = true;
+    else
+        p.known[chapter] = fitness(p);
+    render();
+    inspectPet(i);
 }
-function lab() {
-    const list = ids(tier), ready = parents.length === 2, pair = parents.map((i) => book[i]);
-    const tabs = ranks
-        .map((a, t) => '<div class="tierItem">' +
-        btn('tier:' + t, '<b>Тир ' + a + '</b><small>' + ids(t).length + ' / 10</small>', tier === t ? 'selected' : '') +
-        btn('allSpecies:' + t, 'Все виды', 'allViews') +
-        '</div>')
+async function forecast() {
+    const pair = parents.map(findPet), key = forecastKey();
+    if (!validPair(pair) || db.ash < 3 || db.forecasts[key] || busy)
+        return;
+    busy = true;
+    const best = Math.max(...pair.map((p) => fitness(p))), N = 60;
+    let win = 0, hp = 0, souls = 0, better = 0;
+    try {
+        for (let i = 0; i < N; i++) {
+            if (i % 5 === 0) {
+                note('Гадание · ' + i + ' / ' + N);
+                await new Promise((r) => setTimeout(r, 5));
+            }
+            const t = weighted(odds(pair, seal)), v = fitness(offspring(pair, scheme, t, kinds[t][0], true));
+            if (v >= WIN)
+                win++;
+            if (v > best)
+                better++;
+            if (v >= WIN) {
+                hp += Math.floor((v % 20000) / 10);
+            }
+        }
+        db.forecasts[key] =
+            `Оценка по ${N} пробам для потомка · победа ${Math.round((100 * win) / N)}% · в среднем ${(hp / N).toFixed(1)} HP · лучше родителей ${Math.round((100 * better) / N)}%`;
+        db.ash -= 3;
+        note('Гадание завершено');
+        render();
+    }
+    finally {
+        busy = false;
+    }
+}
+function forecastKey() {
+    return [chapter, ...parents, scheme, +seal].join(':');
+}
+function breed() {
+    const pair = parents.map(findPet);
+    if (stage !== 2 || !validPair(pair) || db.brood || busy)
+        return;
+    const label = pair.map((p) => names[p.n] + ' №' + p.uid).join(' и ');
+    if (!confirm(label +
+        ' навсегда исчезнут из коллекции и отряда. Ты получишь одного потомка. Отменить скрещивание нельзя. Продолжить?'))
+        return;
+    const before = bloodline(skill(pair[0]));
+    const t = weighted(odds(pair, seal));
+    const child = offspring(pair, scheme, t, kinds[t][rnd(kinds[t].length)]);
+    const forecast = db.forecasts[forecastKey()];
+    const slot = db.squad.findIndex((uid) => parents.includes(uid));
+    if (seal)
+        db.seals[rank(pair[0].n)]--;
+    db.list = db.list.filter((p) => !parents.includes(p.uid));
+    db.squad = db.squad.filter((uid) => !parents.includes(uid));
+    storePet(child);
+    const reserved = db.reserve.includes(child);
+    if (slot >= 0 && !reserved)
+        db.squad.splice(slot, 0, child.uid);
+    const b = {
+        before,
+        after: bloodline(skill(child)),
+        goal,
+        forecast,
+        pair: copy(pair),
+        children: [copy(child)],
+        keep: [child.uid],
+        q: chapter,
+        t,
+        scores: [...pair, child].map((p) => fitness(p)),
+    };
+    db.journal.unshift(b);
+    db.journal.length = Math.min(24, db.journal.length);
+    parents = [];
+    seal = false;
+    stage = 0;
+    tier = t;
+    muster();
+    render();
+    popup(`${steps(4)}<h2>${names[child.n]} · ${gift(child.n)}</h2>
+  <div class="spoils">${pet(child.n)}<div>${classLabel(child, true)}${stats(child)}${traitsOf(child)}</div></div>
+  <p>${reserved ? 'Тир заполнен. Потомок в резерве.' : slot >= 0 ? 'Потомок занял место в отряде.' : 'Потомок добавлен в коллекцию.'} Родители остались только в родословной.</p>
+  ${candidateGenes(child, goal)}${selectionReport(b)}${btn('journal', 'Разбор наследования', 'gold')}${btn('inspect:' + child.uid, 'Гены и родословная')}`);
+}
+function candidateGenes(p, target = db.brood.goal) {
+    const j = target - 1;
+    const copies = features
+        .map((_, i) => (p.dna[i] && !active(p, i) ? badge(i, true) : ''))
+        .filter(Boolean);
+    return `<div class="genesNote">${j >= 0 ? '<b>' + features[j] + ' · копий ' + p.dna[j] + '/2</b>' : ''}<div>${copies.length ? 'Скрытые · ' + copies.join(' ') : 'Нет скрытых копий'}</div></div>`;
+}
+function selectionReport(b) {
+    if (!b.before || !b.after)
+        return '';
+    const lost = features.filter((_, i) => !flaw(i) && b.before.carriers[i] && !b.after.carriers[i]);
+    const chosen = b.children.find((p) => b.keep.includes(p.uid));
+    const negatives = defectGenes.filter((i) => active(chosen, i));
+    return `<div class="lineReport"><b>Поколение ${chosen.gen} · ${names[chosen.n]} №${chosen.uid}</b> · в роду ${b.before.count} → ${b.after.count}
+ ${lost.length ? '<p class="bad">Утрачен последний носитель в классе · ' + lost.join(', ') + '. Вернуть признак можно с новым бойцом или мутацией.</p>' : ''}
+ ${negatives.map((j) => '<p class="bad">' + features[j] + ' · ' + effects[j] + (chosen.origin.defects.includes(j) ? ' · родство' : chosen.origin.mutations.includes(j) ? ' · мутация' : ' · наследование') + '</p>').join('')}
+ ${b.after.count < 2 ? '<p>Линия остановилась. Найди ещё одного бойца этого класса.</p>' : ''}</div>`;
+}
+// Только для незавершённого отбора в сохранениях предыдущей версии.
+function offspringView() {
+    const { pair, children, keep, t } = db.brood;
+    return `${steps(4)}<div class="line"><h1>Завершение старого отбора · ${ranks[t]}</h1><b>${realms[chapter]}</b></div>
+ <section><h3>${pair.map((x) => names[x.n]).join(' × ')}</h3>
+ <p>Цель · ${db.brood.goal && flaw(db.brood.goal - 1) ? 'избежать ' : ''}${features[db.brood.goal - 1] || 'Лучший исход похода'}. Выбери одного. Буква под геном — родитель, число — изменение. ${inTier(t).length >= 10 ? 'Тир заполнен — потомок уйдёт в резерв.' : 'Остальные исчезнут.'}</p>
+ <div class="cards">${children.map((p) => card(p, btn('keep:' + p.uid, keep.includes(p.uid) ? '✓ Оставить' : 'Выбрать', keep.includes(p.uid) ? 'on' : ''))).join('')}</div>
+ ${btn('accept', keep.length ? 'Забрать · ' + names[findPet(keep[0]).n] : 'Выбери потомка', 'gold', !keep.length)}</section>`;
+}
+function accept() {
+    const b = db.brood;
+    if (b?.keep.length !== 1)
+        return;
+    const chosen = b.children.filter((x) => b.keep.includes(x.uid));
+    if (chosen.length !== 1)
+        return;
+    storePet(chosen[0]);
+    b.after = bloodline(skill(chosen[0]));
+    muster();
+    db.journal.unshift({ ...b, scores: [...b.pair, ...b.children].map((x) => fitness(x, b.q)) });
+    db.journal.length = Math.min(24, db.journal.length);
+    db.brood = null;
+    stage = 0;
+    tier = b.t;
+    view = 'coven';
+    render();
+    journal();
+}
+function journal() {
+    popup('<h2>Журнал селекции</h2><p>Одиночная проба против ослабленной копии босса. А и Б — источники генов.</p>' +
+        (db.journal
+            .map((b, k) => `<details ${!k ? 'open' : ''}><summary>${realms[b.q]} · ${b.pair.map((x) => names[x.n]).join(' × ')} · родство ${Math.round(100 * b.children[0].origin.kin)}%</summary>
+ ${selectionReport(b)}${b.goal ? msg('Цель · ' + (flaw(b.goal - 1) ? 'избежать ' : '') + features[b.goal - 1] + '. ' + (b.children.some((x) => b.keep.includes(x.uid) && x.dna[b.goal - 1]) ? 'Копия сохранена у потомка.' : 'У потомка копии нет.')) : ''}${b.forecast ? msg(b.forecast) : ''}${table(['Роль', 'Существо', 'Лучший исход', 'Изменения'], [...b.pair, ...b.children].map((p, i) => {
+            const o = p.origin;
+            return [
+                i < 2
+                    ? 'Родитель'
+                    : b.children.length === 1
+                        ? 'Потомок'
+                        : b.keep.includes(p.uid)
+                            ? 'Оставлен'
+                            : 'Отпущен',
+                names[p.n] + ' · ' + p.uid,
+                result(b.scores[i]),
+                i < 2
+                    ? p.g.join(' / ')
+                    : `${o.mask.map((x) => (x ? 'Б' : 'А')).join('')} · ${o.raw.join('/')} → ${p.g.join('/')} · ${traits[o.axis]} ${o.rate}% · мутации ${o.mutations.map((j) => features[j]).join(', ') || '—'} · родство добавило ${o.defects.map((j) => features[j]).join(', ') || '—'}`,
+            ];
+        }))}<p>${Math.max(...b.children.filter((p) => b.keep.includes(p.uid)).map((p) => b.scores[b.children.indexOf(p) + 2])) > Math.max(...b.scores.slice(0, 2)) ? 'Лучший родитель превзойдён.' : 'Родительский максимум не превышен.'}</p></details>`)
+            .join('') || 'Скрещиваний ещё не было.'));
+}
+function traitsOf(p) {
+    return (features
+        .map((_, j) => (active(p, j) ? badge(j) : p.tested && p.dna[j] ? badge(j, true) : ''))
+        .filter(Boolean)
+        .join(' ') || '—');
+}
+function stats(p) {
+    return ('<div class="stats">' +
+        p.v.map((v, j) => '<span>' + icon(statIcons[j]) + ' ' + v + '</span>').join('') +
+        '</div>');
+}
+function card(p, controls) {
+    const line = p.origin?.mask
+        ?.map((k, j) => '<span class="source' +
+        k +
+        '">' +
+        icon(statIcons[j]) +
+        (k ? 'Б' : 'А') +
+        ' ' +
+        (p.g[j] - p.origin.raw[j] > 0 ? '+' : '') +
+        (p.g[j] - p.origin.raw[j] || '') +
+        '</span>')
         .join('');
-    const cards = list
-        .map((i) => {
-        let p = book[i], n = p.n, k = parents.indexOf(i);
-        return ('<button class="card ' +
-            (k >= 0 ? 'chosen' : '') +
-            '" data-do="parent:' +
-            i +
-            '" style="--tint:' +
-            palette[n] +
-            '42;--glow:' +
-            palette[n] +
-            '" aria-pressed="' +
-            (k >= 0) +
-            '"><div class="portrait">' +
-            pet(n) +
-            '<span class="mark">' +
-            (k < 0 ? '+' : k + 1) +
-            '</span></div><div class="info"><strong>' +
-            tag(i) +
-            '</strong><small class="gift">' +
-            (hero === i ? 'Спутник · ' : '') +
-            gift(n) +
-            '</small>' +
-            badge(p) +
-            p.v.map((v, j) => line(traits[j], v)).join('') +
-            '<div class="fitness">Финиш<br><b>' +
-            rating(p) +
-            '</b></div>' +
-            '</div></button>');
-    })
-        .join('');
-    const hint = count() < 2
-        ? 'Победи первого стража, чтобы получить второго родителя.'
-        : ready
-            ? 'Выбери схему наследования. Можно снять выбор кликом на родителя справа.'
-            : 'Выбери двух существ любых тиров. При смене вкладки выбранный родитель останется в паре.';
-    const side = '<h2>Скрещивание</h2><div class="pair">' +
-        [0, 1]
-            .map((k) => {
-            let i = parents[k], p = book[i];
-            return p
-                ? btn('parent:' + i, pet(p.n) + (k ? 'Б · ' : 'А · ') + tag(i) + ' · ' + ranks[rank(p.n)] + badge(p), 'slot')
-                : '<div class="slot">Родитель ' + (k + 1) + '</div>';
-        })
-            .join('<b>×</b>') +
-        '</div><label>Наследование<select id="mode">' +
-        [
-            ['half', 'По половине'],
-            ['alt', 'Через один ген'],
-            ['edge', 'Крайние гены'],
-        ]
-            .map(([key, title]) => '<option value="' + key + '" ' + (key === mode ? 'selected' : '') + '>' + title + '</option>')
-            .join('') +
-        '</select></label><small>' +
-        desc() +
-        '</small>' +
-        (ready ? growthSide(pair) : '') +
-        btn('powers', 'Боевые мутации', 'tiny') +
-        btn('evolve', 'Прогноз и скрещивание', 'primary wide', !ready) +
-        '<small>Один кандидат по твоей схеме и два по другим. Потратишь обоих родителей, оставишь одного кандидата. Сменить облик можно за 2 пепла. В запасе: ' +
-        echoes +
-        '.</small>';
-    let msg = recent !== null && book[recent]
-        ? '<div class="spread muted"><span>Потомок · <b>' +
-            tag(recent) +
-            '</b>　Тир ' +
-            ranks[rank(book[recent].n)] +
-            '</span>' +
-            btn('detail:' + recent, 'Разбор', 'tiny') +
-            btn('deploy:' + recent, 'В поход →', 'gold') +
-            '</div>'
-        : '';
-    return ('<div class="spread top"><div><div class="eyebrow">Ковен　 /　 Генетический алгоритм</div><h1>Скрещивание</h1></div><div class="flex">' +
-        (journal.length ? btn('journal', 'Журнал отбора') : '') +
-        btn('book', 'Инвентарь　' + count() + ' / 30') +
-        btn('home', 'В крепость', 'gold') +
-        '</div></div>' +
-        '<div class="layout"><div class="stack">' +
-        goalPanel() +
-        '<div class="tiers">' +
-        tabs +
-        '</div><div class="muted">' +
-        hint +
-        '</div>' +
-        (ready
-            ? '<div class="panel stack"><div class="spread"><h3>Наследование · первый кандидат</h3>' +
-                btn('trainLab', 'Обучение', 'tiny') +
-                '</div>' +
-                preview(pair) +
-                '</div>'
-            : '') +
-        msg +
-        (list.length
-            ? '<div class="cards">' + cards + '</div>' + rankedList(list)
-            : '<div class="panel"><h3>Виды этого тира</h3><div class="catalog">' +
-                species(tier)
-                    .map((n) => '<div>' + pet(n) + names[n] + '</div>')
-                    .join('') +
-                '</div>' +
-                btn('tier:0', 'Вернуться к I тиру') +
-                '</div>') +
-        '<small>' +
-        (saveOk ? 'Коллекция и пройденные районы сохраняются в этом браузере.' : 'Сохранение недоступно.') +
-        '</small></div><aside>' +
-        side +
-        '<hr>' +
-        btn('choose', 'Выбрать спутника', 'wide') +
-        btn('home', 'В крепость →', 'gold wide') +
-        '</aside></div>');
+    return `<article class="card t${rank(p.n)}"><small>${gift(p.n)}${rank(p.n) < minimumTier(skill(p)) ? ' · Ветеран' : ''}　·　Поколение ${p.gen}</small>${pet(p.n)}<h3>${names[p.n]}</h3>${classLabel(p, true)}${stats(p)}${db.brood && line ? '<div class="dnaRow">' + line + '</div>' : ''}<p>${traitsOf(p)}</p>${p.known[chapter] != null ? msg('Проба · ' + result(p.known[chapter])) : ''}${db.brood ? candidateGenes(p) : ''}${controls}${btn('inspect:' + p.uid, 'Гены и родословная', 'small')}</article>`;
 }
-function desc() {
-    return {
-        half: 'Первый родитель даёт здоровье и атаку, второй — скорость и броню.',
-        alt: 'Первый даёт здоровье и скорость, второй — атаку и броню.',
-        edge: 'Первый даёт здоровье и броню, второй — атаку и скорость.',
-    }[mode];
-}
-function detail(i) {
-    let p = book[i];
+function inspectPet(i) {
+    const p = findPet(i);
     if (!p)
         return;
-    popup('<div class="line newborn">' +
-        pet(p.n) +
-        '<div><h2>' +
-        tag(i) +
-        ' · ' +
-        ranks[rank(p.n)] +
-        '</h2><small>' +
-        realms[chapter] +
-        ' · ' +
-        rating(p) +
-        '</small></div></div>' +
-        badge(p, true) +
-        geneTable(p) +
-        geneReport(p) +
-        btn('champion:' + i, 'Выбрать спутником', 'gold wide'));
+    const live = db.list.includes(p);
+    popup(`<small>${gift(p.n)} · Запись ${p.uid} · Поколение ${p.gen}</small><h2>${names[p.n]}</h2>${classLabel(p, true)} · ${classes[skill(p)][2]}${stats(p)}
+ <p>Пробный бой — соло против копии босса с 72% HP и 64% атаки. Базовые гены · ${p.g.join(' / ')}. Скорость сверх скорости врага и броня снижают входящий урон.</p>
+ <p>Родословная · ${p.family.map((a, j) => ['родители', 'второе колено', 'третье колено'][j] + ' ' + (a.join(', ') || '—')).join(' / ') || 'новая линия'}</p>
+ ${btn('test:' + i, p.tested ? 'Копии раскрыты' : 'Анализ крови · 2 пепла', '', p.tested || db.ash < 2)}
+ ${btn('fight:' + i, 'Пробный бой · 1 пепел', '', p.known[chapter] != null || db.ash < 1)}
+ ${p.known[chapter] != null ? msg(realms[chapter] + ' · ' + result(p.known[chapter])) : ''}
+ ${table(['Признак', 'Действие', 'Наследование', 'Копии'], features.map((f, j) => [
+        badge(j),
+        effects[j],
+        dominant(j) ? 'Доминантное' : 'Рецессивное',
+        p.tested ? ['AA', 'Aa', 'aa'][p.dna[j]] : active(p, j) ? 'Активен' : 'Не проявлен',
+    ]))}
+ <p>Активный вариант обозначен a. Доминантному достаточно одной копии, рецессивному нужны две. Действуют первые три положительных признака и все недостатки. ◇ — скрытая или подавленная копия.</p>
+ ${live && !db.brood ? btn('skin:' + i, 'Сменить облик · 2 пепла', '', db.ash < 2) + btn('release:' + i, 'Освободить', '', db.list.length < 2) : ''}`);
 }
-function catalog(squad = false) {
-    let list = '';
-    for (let t = 0; t < 3; t++) {
-        let members = ids(t);
-        list +=
-            '<div class="eyebrow">Тир ' +
-                ranks[t] +
-                ' · ' +
-                members.length +
-                ' / 10</div><div class="catalog">' +
-                members
-                    .map((i) => btn((squad ? 'champion:' : 'detail:') + i, pet(book[i].n) +
-                    '<b>' +
-                    tag(i) +
-                    '</b><small>' +
-                    rating(book[i]) +
-                    '</small>' +
-                    badge(book[i]) +
-                    (matchup(book[i]) > 0 ? '<span class="ok">+35%</span>' : ''), hero === i ? 'selected' : ''))
-                    .join('') +
-                '</div>';
-    }
-    popup('<h2>' +
-        (squad ? 'Выбери спутника' : 'Инвентарь · ' + count() + ' / 30') +
-        '</h2><p>Финиш в районе «' +
-        realms[chapter] +
-        '» при оптимальной игре. Золотым отмечен спутник. Зелёный плюс означает преимущество против текущего босса.</p>' +
-        list);
-}
-// Тренировка заново использует тот же HTML и игровой движок в изолированном окне.
-// Основной документ остаётся на месте, включая незаконченный бой и прокрутку.
-const modules = ['Крепость', 'Карта и Беллман', 'Бой и ресурсы', 'Босс и оценка', 'Эволюция'];
-function openTour(part = 0) {
-    if (practice || id('practiceFrame'))
-        return;
-    const frame = document.createElement('iframe'), focus = document.activeElement, root = document.documentElement;
-    const previous = root.style.overflow;
-    frame.id = 'practiceFrame';
-    frame.title = 'Тренировочный поход';
-    frame.srcdoc = tourSource.replace('<html', '<html data-practice="' + part + '"');
-    frame.addEventListener('load', () => frame.contentWindow.focus(), { once: true });
-    frame.addEventListener('finishPractice', () => {
-        frame.remove();
-        root.style.overflow = previous;
-        focus?.focus({ preventScroll: true });
-    }, { once: true });
-    root.style.overflow = 'hidden';
-    document.body.append(frame);
-}
-function bestMove() {
-    const bestNow = solve(run);
-    return options(run).findIndex((a) => solve(a.next) === bestNow);
-}
-function* walkthrough(start) {
-    const note = (selector, title, text) => ({ selector, title, text });
-    const press = (action, title, text) => ({
-        selector: '[data-do="' + action + '"]',
-        title,
-        text,
-        action,
-    });
-    if (start === 0) {
-        section = 0;
-        yield press('chapter:0', 'Разбей четыре колокола', 'В каждом подземелье освободи пленников и победи босса. Победа открывает следующий район. Нажми «Ворота изгнанных». Это тренировка, твой поход и коллекция сохранятся.');
-        yield note('.chosenHero', 'Твой первый спутник', 'Сейчас у тебя один Безликий. За победы ты получишь других существ. Между походами их можно скрещивать и выбирать, кто лучше справится со следующим боссом.');
-        yield note('.dossier', 'Изучи стихию', 'Звонарь пепла обжигает. «Ледяное сердце» защищает от ожога и даёт 35% к урону против него. Пока такой особенности нет, спасут правильные действия.');
-        yield press('powers', 'Проверь особенности', 'В справочнике можно проверить, что делает каждая мутация. Посмотри, кто защищает от ожога и какой признак стоит искать для следующего района.');
-        yield {
-            ...note('#modal form button', 'Вернись к спутнику', 'На карте виден тип босса. Огонь сдерживает Ледяное сердце, лёд — Пламя крови, яд — Чистая кровь. Закрой справочник.'),
-            action: 'dismiss',
-        };
-        yield press('launch', 'Сначала составь план', 'Выжить важнее всего. Среди победных маршрутов ищи тот, где больше спасённых душ. При равенстве выбирай больший остаток HP. Открой карту.');
-    }
-    if (start <= 1) {
-        section = 1;
-        yield note('.planBar', 'Что ты прогнозируешь', 'Это итог всего похода при отмеченном маршруте и точных действиях в боях. Карта показывает, сколько душ спасёшь и с каким здоровьем выйдешь. Сам бой ещё предстоит сыграть.');
-        yield press('pin', 'Сохрани исходный план', 'Нажми «Запомнить план А». Сравним с ним две замены. В строках карты число слева — HP на входе и выходе, справа — итог при замене одного шага.');
-        yield press('path:30', 'Обменяй защиту на души', 'Оберег ослабляет финального босса. Вместо него выбери «Кровавую дань». Заплатишь 16% максимума HP за две души. Хватит ли здоровья на два боя?');
-        yield press('path:40', 'Проверь риск в бастионе', 'Знахарка отдаёт две души. Рыцарь охраняет четыре, но у него каменная кожа и тяжёлые удары. Выбери рыцаря и посмотри на новый финиш.');
-        yield note('.compareRoute', 'Сравни оба маршрута', 'Новый план спасает больше душ и оставляет героя в живых. Поэтому он выгоднее, даже если на финише останется меньше HP. При нехватке здоровья верни оберег или пропусти бой.');
-        yield press('study', 'От финиша к началу', 'Открой «Око судьбы». Метод Беллмана сначала оценивает, что нужно на последних этапах. Так можно понять, какой расход допустим сейчас.');
-        for (let n = 0; n < 2; n++) {
-            const r = trace(run).rows[5 - n];
-            const button = Array.from(id('body').querySelectorAll('[data-do^="answer:"]')).find((el) => el.textContent === r.need + ' HP');
-            yield press(button.dataset.do, n ? 'Прибавь потери в бастионе' : 'Оставь 1 HP после босса', 'После этапа нужно ' +
-                r.after +
-                ' HP. Этот бой по плану стоит ' +
-                r.cost +
-                ' HP. Минимум на входе равен ' +
-                r.after +
-                ' + ' +
-                r.cost +
-                ' = ' +
-                r.need +
-                '. Выбери этот ответ.');
-            if (!n)
-                yield press('continueStudy', 'Теперь на шаг назад', 'Нужное здоровье перед боссом станет обязательным остатком после предыдущего боя. Перейди к бастиону.');
-        }
-        yield {
-            ...note('#modal form button', 'Обратный ход', 'В обычной игре можешь так проверить все комнаты. У костра вычитай лечение, но оставляй хотя бы 1 HP до огня. Закрой окно, чтобы проверить план в бою.'),
-            action: 'dismiss',
-        };
-        yield press('resume', 'Проверь план на практике', 'Ромб указывает запланированное действие. После каждого выбора прогноз обновляется. Даже с хорошим планом можно потерять лишнее здоровье. Войди в район.');
-    }
-    if (start <= 2) {
-        section = 2;
-        yield press('act:1', 'Проверим, что стоит обход', 'Сделай пробный ход через старый лаз. Он сохранит HP, но за воротами останутся три души. Дальше мы отменим этот ход.');
-        yield press('undo', 'Верни три души в план', 'Ты избежал боя, но уже не сможешь спасти всех 24 пленников. Отмени ход. Так можно проверить другую ветку, пока поход не завершён.');
-        yield press('hint', 'Сравни продолжения', 'Включи подсказку Беллмана. Под ходами появится лучший достижимый финиш с учётом всех будущих решений. Золотом отмечены равноценные оптимальные варианты.');
-        yield press('future', 'Посмотри путь целиком', 'Открой разбор. Он показывает одну из оптимальных последовательностей, включая бои. На каждом шаге видно, как изменятся HP, сила и число душ.');
-        yield note('#body tbody tr:first-child', 'Как читать расчёт', 'В этой строке указаны место, действие и ресурсы после него. В конце списка — лучший финиш. Если допустишь ошибку, расчёт построит новый путь из твоего состояния.');
-        yield {
-            ...note('#modal form button', 'Возвращайся к воротам', 'Закрой разбор. Сам поход остаётся пошаговым. Подсказка не выполняет действия за тебя.'),
-            action: 'dismiss',
-        };
-        yield press('act:0', 'Зайди в бой', 'За победу над псом получишь три души и существо. Выбери стража. Смотри на итог внизу кнопки, а не только на расход в этой комнате.');
-        yield note('.forecast', 'Что собирается делать враг', '«Сейчас» — ответ после твоего действия, если враг выживет. «Следом» — намерение ещё через ход. Выпад нанесёт 13 до применения приёма. После него ожидается сокрушение.');
-        yield note('.choices', 'Сравни цену приёмов', 'На каждой кнопке указано, сколько HP потеряете вы оба. Внизу — прогноз всего похода. Серые приёмы требуют силы или восстанавливаются один ход.');
-        yield note('.budget', 'Запас на ошибку', 'Это количество HP, которое ещё можно потерять сверх плана и всё же выжить. Даже если ты выживешь, лишняя потеря может ухудшить оценку.');
-    }
-    const entryText = [
-        '',
-        'Восстанови потерянные HP. Уголь усилит все атаки, ритуал даст два заряда с меткой, но с этим спутником отдых оставляет на финише больше HP.',
-        'Ткач держит пять душ, быстрый дозорный три. Войти с полной силой выгодно — печать отменит первый тяжёлый ответ.',
-        'Мы уже проверили, что на босса хватит HP. Отдай часть здоровья за две души. С другим спутником здесь может понадобиться оберег.',
-        'Выбери рыцаря за четыре души. За обход не дают ни душ, ни существа. Второй мини-босс слабее, но начинает со стихийных чар.',
-        'Последние десять пленников за колоколом. Босса нельзя обойти. При половине HP он сменит порядок атак и станет бить на 15% сильнее.',
-    ];
-    let seen = new Set(), secondPhase = false;
-    while (start <= 3 && run.s < 6) {
-        if (run.s === 5)
-            section = 3;
-        const i = bestMove(), a = options(run)[i], stage = run.s;
-        if (!run.m) {
-            yield press('act:' + i, rooms[stage] + ' · ' + a.title, entryText[stage]);
-            continue;
-        }
-        if (second(run) && !secondPhase) {
-            secondPhase = true;
-            yield note('.forecast', 'Началась вторая фаза', 'Урон сверх порога половины HP не переносится. Босс уже сменил порядок приёмов. Проверь новое намерение и сохрани силу для защиты от чар.');
-        }
-        const [intentName, , kind] = intent(run), charged = run.k, kill = !a.next.m;
-        let why = {
-            1: 'Удар наносит урон и даёт один заряд силы. Максимум — два. Повторить один приём сразу нельзя.',
-            2: kind === 1
-                ? 'Контрудар отражает 82% сокрушения и ставит метку. Следующий приём получит прибавку к урону.'
-                : 'Стойка уменьшает урон, очищает от яда и ожога и ставит метку. Она добавит к следующему приёму 40% силы атаки.',
-            3: kind === 4
-                ? 'Печать тратит один заряд, блокирует урон и не даёт наложить ожог.'
-                : 'Печать тратит заряд и отменяет ответ. Против каменной кожи она особенно эффективна.',
-            4: 'Обет стоит двух зарядов и 6,5% максимума HP. Даже добивание требует этой платы.',
-        }[a.id];
-        if (seen.has(a.id) && kind !== 4)
-            why = kill
-                ? 'Добивание отменит ответ. Остаток силы и метка перейдут дальше.'
-                : kind === 1
-                    ? 'Сокрушение сильнее выпада. Потрать ход на защиту и сохрани HP для следующих ударов.'
-                    : kind === 2
-                        ? 'Враг не отвечает. Используй передышку, чтобы нанести урон.'
-                        : kind === 3
-                            ? 'Каменная кожа ослабляет обычный удар. Сравни, сколько силы останется для следующего хода.'
-                            : 'Сравни ближайший урон с итогом похода. Выгодный приём сохраняет лучший возможный финиш.';
-        if (stage === 2 && run.j === 0 && run.m === enemy(run)[1])
-            why =
-                'Кровавый обет за 2 силы бьёт мощно, но отнимает и твои HP. Здесь печать за 1 силу полностью остановит сокрушение.';
-        if (charged && a.id === 1)
-            why =
-                'Метка усиливает удар. ' +
-                    (kill ? 'Добей врага до его ответа.' : 'Удар восстановит заряд силы.');
-        const alternatives = options(run).filter((b) => b !== a && solve(b.next) < solve(run));
-        if (alternatives.length && stage === 5)
-            why += ' Приём «' + alternatives[0].title + '» даст худший итог.';
-        seen.add(a.id);
-        yield press('act:' + i, intentName + ' → ' + a.title, why + ' Врагу −' + (run.m - a.next.m) + ' HP, тебе −' + a.paid + ' HP.');
-        if (kill && stage !== 5)
-            yield press('return', 'Победа над стражем', 'Существо уже в ковене. Оно останется у тебя даже при поражении. В первых двух районах добыча I тира, в следующих двух — II. Продолжи поход.');
-    }
-    if (start <= 3) {
-        yield note('.verdict', 'Как получить S', 'Ты повторил лучший финиш Безликого. Все равноценные пути дают S. За недобор душ или HP оценка снижается до A, B или C. В разборе видно, на каком ходу ухудшился прогноз.');
-        yield note('.prizes .prize:first-child', 'Награда за точные решения', 'За S босс даёт пять существ, за A четыре, за B три, за C два. Их характеристики различаются. При полном тире лишние награды ждут в крепости.');
-        yield press('rewardLab', 'Подготовься к следующему району', 'Вторая локация опаснее. Перейди к отбору родителей. В ковене уже появятся полученные за поход существа.');
-    }
-    section = 4;
-    yield note('#targetArea', 'Для кого нужна эволюция', 'Цель — Собор пустых. У ледяного босса слабость к «Пламени крови». Выбери район до скрещивания, чтобы сравнивать существ именно для этого похода.');
-    yield note('.tiers', 'Три тира', 'В каждом тире до десяти мест. В «Все виды» можно увидеть ещё не открытые облики. Можно выбрать родителей разных тиров — при переключении вкладок пара сохранится.');
-    yield press('parent:1', 'Выбери выносливого родителя', 'Нужны здоровье и броня. HP определяет, сколько урона можно пережить. Броня уменьшает каждый ответ врага. Выбери первого бойца по подсветке.');
-    yield press('parent:2', 'Добавь атаку и скорость', 'Этот боец хорошо атакует. Каждая единица скорости сверх скорости врага уменьшает входящий урон ещё на 1. Возьми его вторым родителем.');
-    yield note('#mode', 'Распредели признаки', 'При схеме «По половине» А даёт здоровье и атаку. При «Через один ген» — здоровье и скорость. При «Крайних генах» — здоровье и броню. Остальное берётся у Б. Сейчас подберём схему в сравнении.');
-    yield note('.pair', 'Два родителя → один потомок', 'При подтверждении скрещивания ты потратишь обоих родителей. Пока можешь поменять их местами или снять выбор. В тренировке основная коллекция защищена.');
-    yield press('seal', 'Гарантируй повышение', 'За первую победу в одном из первых трёх районов дают печать. Для пары одного тира она гарантирует повышение на одну ступень. Включи её для этой пары.');
-    yield note('.heredity', 'Наследование особенности', 'Если особенность есть у обоих, одна передастся гарантированно. У одного — шанс 50%. Без особенностей у родителей шанс новой составляет 5%.');
-    yield press('pairLab', 'Сравни схемы скрещивания', 'В трёх схемах меняется, какие два признака передаёт каждый родитель. С учётом порядка это шесть вариантов. Открой сравнение.');
-    yield note('#variants tbody tr:nth-child(3)', 'Что рассчитывает Беллман', 'Каждая строка — прогноз для первого кандидата. Победа означает шанс пройти район, души — среднее с учётом поражений, HP — остаток при победе. «Лучше» показывает шанс превзойти лучшего родителя.');
-    yield press('useRule:2', 'Собери сильные стороны', 'Выбери «Крайние гены» в порядке А × Б. Первый передаст HP и броню, второй — атаку и скорость. Сумма характеристик не выравнивается.');
-    yield press('evolve', 'Проверь наследование', 'Открой прогноз выбранной пары. Посмотри, откуда взят каждый признак. У младших тиров ниже пределы характеристик.');
-    yield press('confirmPair', 'Подтверди скрещивание', 'Первый кандидат получит выбранную схему, остальные два — другие. У всех один тир. Один случайный признак может уменьшиться, увеличиться или остаться прежним.');
-    yield note('.candidates section:first-child .result', 'Выбери одного из трёх', 'Сравни финиш по Беллману. Больше душ важнее, при равенстве важнее HP. Для будущих поколений можно сохранить редкую особенность. Рост силы не гарантирован.');
-    const values = brood.candidates.map((p) => fitness(p)), index = values.indexOf(Math.max(...values));
-    yield note('.candidates section:nth-child(' + (index + 1) + ') strong', 'Мутация одного признака', 'Один признак может потерять 5% или 15%, получить 10%, 20% или 30% либо остаться прежним. Изменения округляются. Даже удачный бросок ограничен пределом тира.');
-    yield press('pickChild:' + index, 'Отбор потомства', 'Для этого района лучший прогноз — ' +
-        resultText(values[index]) +
-        '. Оставь выделенного кандидата. Двое других исчезнут.');
-    yield press('reveal', 'Рождение', 'Посмотри результат скрещивания. Нажми «Пропустить», чтобы перейти к подробному сравнению.');
-    yield note('.evoDelta', 'Проверь, что изменилось', 'Сверху ты видишь, что передал родитель и как признак изменился. Внизу — сравнение боевых характеристик с учётом особенностей.');
-    yield press('collect', 'Сохрани выбор', 'Нажми «Готово». Последние двенадцать скрещиваний можно проверить в журнале отбора.');
-    yield press('journal', 'Проверь журнал', 'Открой историю скрещиваний. Здесь можно проверить, улучшали ли твои решения результат в выбранном районе.');
-    yield note('#body tbody tr:first-child', 'Сравни одинаковые условия', 'Последние два столбца показывают, чего смогли бы добиться лучший родитель и выбранный потомок при оптимальной игре в одном и том же районе.');
-    yield {
-        ...note('#modal form button', 'К следующему походу', 'Вернись в ковен. Проверить наследование конкретного существа можно и позже через инвентарь.'),
-        action: 'dismiss',
-    };
-    yield press('deploy:' + hero, 'Испытай потомка', 'Перейди на карту второго района. Новый спутник меняет цену боёв и доступные маршруты. Лучшим теперь может стать другой план.');
-    yield {
-        ...note('.planBar', 'Теперь твой ход', 'Пройди все четыре района. Сравнивай маршруты, трать силу с расчётом и подбирай потомков под следующего босса. Нажми «К игре», чтобы вернуться туда, где остановился.'),
-        end: true,
+function bloodline(role) {
+    const group = [...db.list, ...db.reserve].filter((p) => skill(p) === role);
+    return {
+        count: group.length,
+        carriers: features.map((_, j) => group.filter((p) => p.dna[j] > 0).length),
     };
 }
-let section = 0, steps, currentStep, ring, coach, busy = false, skipPractice = false;
-function stopTour() {
-    window.frameElement.dispatchEvent(new Event('finishPractice'));
+function populationBook() {
+    const groups = classes
+        .map((c, i) => {
+        const members = db.list.filter((p) => skill(p) === i), stock = bloodline(i);
+        if (!stock.count)
+            return '';
+        return `<details open><summary>${classLabel({ skill: i })} · ${stock.count} в роду</summary>
+ ${members.length < 2 ? msg('Нет пары в коллекции. Проверь резерв или найди бойца этого класса в походе.') : ''}
+ ${table(['Боец', 'Поколение', 'Родители', 'Проявленные и изученные гены'], [...members, ...db.reserve.filter((p) => skill(p) === i)]
+            .sort((a, b) => a.gen - b.gen)
+            .map((p) => [
+            names[p.n] + ' №' + p.uid + (db.reserve.includes(p) ? ' · резерв' : ''),
+            p.gen,
+            p.family[0]?.join(' × ') || 'Основатель',
+            traitsOf(p),
+        ]))}</details>`;
+    })
+        .join('');
+    popup('<h2>Родословная ковена</h2><p>◇ — изученная скрытая копия. Сохрани носителя, если хочешь передать её дальше.</p>' +
+        groups);
 }
-function placeCoach(center = false) {
-    if (!currentStep || !coach.isConnected)
-        return;
-    const target = document.querySelector(currentStep.selector);
-    if (!target)
-        return;
-    const w = innerWidth, h = innerHeight;
-    if (center) {
-        target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
-        if (!id('modal').open && target.getBoundingClientRect().top < 80)
-            window.scrollBy(0, -95);
-    }
-    const r = target.getBoundingClientRect();
-    const x = Math.max(0, r.left - 5), y = Math.max(0, r.top - 5), right = Math.min(w, r.right + 5), bottom = Math.min(h, r.bottom + 5);
-    Object.assign(ring.style, {
-        left: x + 'px',
-        top: y + 'px',
-        width: Math.max(0, right - x) + 'px',
-        height: Math.max(0, bottom - y) + 'px',
+function steps(now) {
+    const titles = ['Первый родитель', 'Пара', 'Наследование', 'Риски', 'Потомок'];
+    const items = titles.map((title, i) => {
+        const done = i < now;
+        const current = i === now;
+        const enabled = now < 4 && (done || (now === 2 && i === 3));
+        const label = `<b>${done ? '✓' : i + 1}</b>${title}`;
+        const style = done ? 'done' : current ? 'now' : '';
+        if (enabled)
+            return `<button type="button" class="${style}" data-do="covenStep:${i}">${label}</button>`;
+        return `<span class="${style}" ${current ? 'aria-current="step"' : ''}>${label}</span>`;
     });
-    const a = coach.offsetWidth, b = coach.offsetHeight, gap = 12;
-    let l = (x + right - a) / 2, t = (y + bottom - b) / 2;
-    if (right + a + gap + 10 < w)
-        l = right + gap;
-    else if (x > a + gap + 10)
-        l = x - a - gap;
-    else if (h - bottom > b + gap + 10)
-        t = bottom + gap;
-    else if (y > b + gap + 10)
-        t = y - b - gap;
-    else {
-        t = y > h - bottom ? 10 : h - b - 10;
-        l = x > w - right ? 10 : w - a - 10;
-    }
-    coach.style.left = Math.max(8, Math.min(w - a - 12, l)) + 'px';
-    coach.style.top = Math.max(8, Math.min(h - b - 12, t)) + 'px';
+    return '<div class="lineage">' + items.join('') + '</div>';
 }
-function nextTour() {
-    busy = false;
-    currentStep = steps.next().value;
-    if (!currentStep)
-        return stopTour();
-    const { selector, title, text, action, end } = currentStep;
-    const target = document.querySelector(selector);
-    const host = id('modal').open ? id('modal') : document.body;
-    host.append(ring, coach);
-    coach.innerHTML =
-        '<div class="mentorTop"><select aria-label="Раздел тренировки" id="part">' +
-            modules
-                .map((x, i) => '<option value="' +
-                i +
-                '" ' +
-                (i === section ? 'selected' : '') +
-                '>' +
-                (i + 1) +
-                ' / 5 · ' +
-                x +
-                '</option>')
-                .join('') +
-            '</select><button data-tour="exit" title="Выйти из обучения (Esc)">Выйти ×</button></div>' +
-            '<div class="mentorProgress">' +
-            modules.map((_, i) => '<i class="' + (i <= section ? 'lit' : '') + '"></i>').join('') +
-            '</div><h3>' +
-            title +
-            '</h3><p>' +
-            text +
-            '</p>' +
-            '<div class="mentorBottom"><button data-tour="again" title="Повторить раздел">↻ Повторить</button>' +
-            (action
-                ? '<b>Нажми на выделенное</b>'
-                : '<button class="gold" data-tour="' +
-                    (end ? 'exit' : 'next') +
-                    '">' +
-                    (end ? 'К игре' : 'Дальше →') +
-                    '</button>') +
-            '</div>';
-    id('part').onchange = (e) => beginTour(+e.target.value);
-    if (!target) {
-        coach.querySelector('p').textContent =
-            'Этот шаг недоступен. Повтори раздел или выбери другой в списке.';
+function navigateCovenStep(index) {
+    if (view !== 'coven' || db.brood)
         return;
+    if (index === 0 || index === 1) {
+        if (index === 1 && parents.length < 2)
+            return;
+        // Меняем только выбор. Оба бойца остаются в коллекции до подтверждения.
+        parents = parents.slice(0, index);
+        seal = false;
+        stage = 0;
     }
-    if (action)
-        target.focus({ preventScroll: true });
+    else if ((index === 2 || index === 3) && validPair(parents.map(findPet))) {
+        stage = index - 1;
+    }
     else
-        coach.querySelector('.mentorBottom .gold').focus({ preventScroll: true });
-    placeCoach(true);
-}
-function beginTour(part) {
-    busy = false;
-    currentStep = null;
-    ring.remove();
-    coach.remove();
-    clearTimeout(revealTimer);
-    id('modal').close();
-    id('modal').classList.remove('summoning');
-    section = part;
-    skipPractice = true;
-    restart(false);
-    if (part > 0)
-        launch();
-    if (part >= 2) {
-        editing = false;
-        itinerary = [0, 0, 0, 0, 0, 0];
-    }
-    if (part >= 3) {
-        advice = true;
-        const until = part === 3 ? 5 : 6;
-        while (run.s < until)
-            act(bestMove());
-        if (part === 4) {
-            phase = 'lab';
-            chapter = 1;
-            tier = 0;
-            parents = [];
-        }
-    }
-    skipPractice = false;
-    topView();
-    render();
-    steps = walkthrough(part);
-    nextTour();
-}
-function runTour() {
-    ring = document.createElement('div');
-    ring.id = 'spotlight';
-    coach = document.createElement('div');
-    coach.id = 'mentor';
-    coach.setAttribute('aria-live', 'polite');
-    document.body.classList.add('training');
-    window.addEventListener('click', (e) => {
-        if (coach.contains(e.target)) {
-            const cmd = e.target.closest('[data-tour]')?.dataset.tour;
-            if (cmd === 'exit')
-                stopTour();
-            if (cmd === 'next')
-                nextTour();
-            if (cmd === 'again')
-                beginTour(section);
-            return;
-        }
-        const hit = currentStep && document.querySelector(currentStep.selector);
-        if (!busy && currentStep?.action && hit?.contains(e.target)) {
-            busy = true;
-            if (currentStep.action === 'dismiss') {
-                e.preventDefault();
-                id('modal').close();
-            }
-            setTimeout(nextTour, 0);
-            return;
-        }
-        e.stopImmediatePropagation();
-        e.preventDefault();
-        placeCoach(true);
-        ring.animate([{ opacity: 0.55 }, { opacity: 1 }], { duration: 270 });
-    }, true);
-    window.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-            e.preventDefault();
-            e.stopImmediatePropagation();
-            return stopTour();
-        }
-        if (e.key === 'Tab') {
-            const allowed = [...coach.querySelectorAll('button,select')];
-            if (currentStep?.action)
-                allowed.push(document.querySelector(currentStep.selector));
-            e.preventDefault();
-            allowed[(allowed.indexOf(document.activeElement) + (e.shiftKey ? -1 : 1) + allowed.length) %
-                allowed.length]?.focus({ preventScroll: true });
-        }
-    }, true);
-    new MutationObserver(() => {
-        if (!busy && currentStep)
-            placeCoach();
-    }).observe(id('body'), { childList: true, subtree: true });
-    window.addEventListener('scroll', () => placeCoach(), true);
-    window.addEventListener('resize', () => placeCoach(true));
-    beginTour(+document.documentElement.dataset.practice);
-}
-function render() {
-    if (skipPractice)
         return;
-    id('tabs').innerHTML = ['Крепость', 'Ковен', 'Поход']
-        .map((t, i) => '<span class="' + (phase === ['home', 'lab', 'road'][i] ? 'now' : '') + '">' + t + '</span>')
-        .join('　›　');
-    id('app').dataset.phase = phase;
-    id('app').innerHTML = phase === 'home' ? home() : phase === 'lab' ? lab() : road();
-    if (id('targetArea'))
-        id('targetArea').onchange = (e) => {
-            let q = +e.target.value;
-            if (q <= cleared) {
-                chapter = q;
-                resetPlan();
-                save();
-                render();
-            }
-        };
-    if (id('mode'))
-        id('mode').onchange = (e) => {
-            mode = e.target.value;
-            render();
-        };
-    motion = false;
-}
-function topView() {
+    render();
     window.scrollTo(0, 0);
 }
-document.addEventListener('click', (e) => {
-    let button = e.target.closest('button[data-do]');
-    if (!button)
+function riskPanel(pair) {
+    const kin = relation(pair[0], pair[1]), risk = kinRisk(kin);
+    const shared = defectGenes.filter((j) => pair.every((p) => p.dna[j] && (p.tested || active(p, j))));
+    const retiring = pair;
+    const atRisk = features.filter((_, j) => !flaw(j) &&
+        retiring.some((p) => p.dna[j] && (active(p, j) || p.tested)) &&
+        ![...db.list, ...db.reserve].some((p) => skill(p) === skill(pair[0]) && !retiring.includes(p) && p.dna[j] && (active(p, j) || p.tested)));
+    const left = db.list.filter((p) => skill(p) === skill(pair[0]) && !retiring.includes(p)).length;
+    return `<section><h2>Проверь, что останется в роду</h2><div class="cards">
+ <article><h3>Индекс родства · ${Math.round(100 * kin)}%</h3>Риск дополнительного дефекта у потомка · <b>${risk}%</b>${risk >= 50 ? '<p class="bad">Возможны сразу два дефекта.</p>' : ''}</article>
+ <article><h3>Общие недостатки</h3>${shared.map((j) => badge(j)).join(' ') || 'Среди изученных нет совпадений'}<p>${pair.every((p) => p.tested) ? 'Оба генома изучены.' : 'Скрытые гены можно проверить в карточке родителя.'}</p>Если оба скрыто несут один дефект, у потомка 25% риска до мутаций.</article>
+ <article><h3>Двое → один</h3>Навсегда исчезнут из коллекции · ${retiring.map((p) => names[p.n] + ' №' + p.uid).join(', ')}. Останется один потомок без повторного выбора.${atRisk.length ? '<p>Последние известные носители · ' + atRisk.join(', ') + '</p>' : ''}${!left ? '<p class="bad">Потомку понадобится новый партнёр из резерва или похода.</p>' : ''}</article></div>
+ <div class="line">${btn('stage:1', '← К генам')}${btn('clearPair', 'Сменить пару')}${btn('breed', 'Скрестить →', 'gold')}</div></section>`;
+}
+function coven() {
+    if (db.brood)
+        return offspringView();
+    const pair = parents.map(findPet), ok = validPair(pair), can = ok &&
+        rank(pair[0].n) >= minimumTier(skill(pair[0])) &&
+        rank(pair[0].n) === rank(pair[1].n) &&
+        db.seals[rank(pair[0].n)] > 0;
+    if (!can)
+        seal = false;
+    if (!ok)
+        stage = 0;
+    else if (!stage)
+        stage = 1;
+    const step = ok ? stage + 1 : parents.length;
+    const header = `<div class="line"><h1>Ковен</h1>${btn('population', 'Родословная')}${btn('journal', 'Журнал')}${btn('classes', 'Классы')}${regionSelect()}</div>${steps(step)}`;
+    if (!pair.length)
+        return header + '<h2>Выбери первого родителя</h2>' + collection(true);
+    const chosen = pair
+        .map((p, j) => `<div>${pet(p.n)}<div><b>${j ? 'Б' : 'А'} · ${names[p.n]} №${p.uid}</b> ${stats(p)}${traitsOf(p)}</div>${btn('inspect:' + p.uid, 'Гены')}${btn('parent:' + p.uid, '×')}</div>`)
+        .join('<strong>×</strong>');
+    return (header +
+        `<div class="parents">${chosen}</div>` +
+        (!ok
+            ? collection(true)
+            : stage === 1
+                ? '<section><h2>Какие гены передать потомку?</h2>' + pairPanel(pair, can) + '</section>'
+                : riskPanel(pair)));
+}
+function pairPanel(pair, can) {
+    const mask = maskFor(scheme);
+    return `<div class="line"><label>Цель ${pick('goal', ['Победа', ...features.map((f, i) => (flaw(i) ? 'Избежать · ' + f : 'Сохранить · ' + f))], goal)}</label>${btn('swap', 'А ⇄ Б')} ${icon('seal')} I → II · ${db.seals[0]}　II → III · ${db.seals[1]} ${btn('seal', seal ? '✓ Печать' : 'Использовать', seal ? 'on' : '', !can)}</div>
+ <div class="wizard">${schemes.map((v, i) => btn('scheme:' + i, v, scheme === i ? 'on' : '')).join('')}</div>
+ <div class="genes">${mask.map((k, j) => `<div class="source${k}">${icon(statIcons[j])} ${traits[j]}<h2>${k ? 'Б' : 'А'} → ${pair[k].g[j]}</h2></div>`).join('')}</div>
+ <p>Потомок · ${classLabel(pair[0], true)}. Схема задаёт источник каждого гена. При смене тира значения масштабируются.</p>
+ <p>Тир потомства　${odds(pair, seal)
+        .map((w, j) => ranks[j] + ' · ' + w + '%')
+        .join('　')}</p>
+ <details><summary>Как передаются особенности?</summary>Одна случайная копия от каждого родителя. Одна из четырёх характеристик может измениться от −15% до +30%. Шанс мутации каждого парного гена — 3%. Гадание моделирует 60 проб для потомка.</details>
+ ${db.forecasts[forecastKey()] ? msg(db.forecasts[forecastKey()]) : ''}
+ ${btn('forecast', icon('ash') + ' 3 · Гадание', '', db.ash < 3 || !!db.forecasts[forecastKey()])}${btn('stage:2', 'Проверить риски →', 'gold')}`;
+}
+function collection(lab) {
+    if (lab && parents.length) {
+        const first = findPet(parents[0]);
+        const matches = partners(first);
+        return `<h2>${classLabel(first)} · подходят из всех тиров · ${matches.length}</h2><div class="cards">${matches.map((p) => card(p, btn('parent:' + p.uid, parents.includes(p.uid) ? 'Убрать из пары' : 'В пару', parents.includes(p.uid) ? 'on' : '', parents.length === 2 && !parents.includes(p.uid)))).join('')}</div>`;
+    }
+    return `<div class="line"><div>${ranks.map((r, i) => btn('tier:' + i, 'Тир ' + r + ' · ' + inTier(i).length + '/10', tier === i ? 'on' : '')).join('')}</div>${btn('catalog', 'Все виды тира')}${db.reserve.length ? btn('reserve', 'Резерв · ' + db.reserve.length, 'gold') : ''}</div>
+ ${lab && !db.list.some((p) => partners(p).length) ? msg('Пока нет пары. Принеси из похода ещё одного бойца уже известного класса.') : ''}
+ <div class="cards">${inTier(tier)
+        .map((p) => card(p, lab
+        ? btn('parent:' + p.uid, partners(p).length ? 'В пару · подходит ' + partners(p).length : 'Нет пары', parents.includes(p.uid) ? 'on' : '', !partners(p).length)
+        : btn('hero:' + p.uid, db.squad.includes(p.uid) ? 'Убрать из отряда' : 'В отряд', db.squad.includes(p.uid) ? 'on' : '')))
+        .join('') || msg('Пока нет существ этого тира.')}</div>`;
+}
+function reserveView() {
+    if (!db.reserve.length)
+        return closePop();
+    const p = db.reserve[0], t = rank(p.n);
+    popup('<h2>Резерв · ' +
+        db.reserve.length +
+        '</h2>' +
+        card(p, btn('claim', 'Забрать', 'gold', inTier(t).length >= 10) + btn('dust', 'Обменять на пепел')) +
+        '<p>Если мест нет, освободи существо нужного тира в его карточке.</p>');
+}
+const hints = {
+    map: 'Отметь запас для победы. Затем сравни награду сейчас и лучшее продолжение.',
+    battle: 'Оставь блок на опасный ход.',
+    genes: 'Найди скрытый признак и передай его через поколение.',
+    exit: 'Сравни гарантированный выход и риск продолжения.',
+    inherit: 'Выбери источники генов, затем найди мутацию.',
+    select: 'Сравни пригодность для похода и ценность для селекции.',
+};
+function academy() {
+    return `<h1>Школа крепости</h1><p>В практике можно ошибаться. В контроле учитывается первая попытка.</p>
+ <div class="cards">${Object.keys(titles)
+        .map((k, i) => {
+        const records = db.attempts.filter((x) => x.key === k && x.exam).slice(0, 3);
+        const done = ['map', 'battle'].includes(k)
+            ? records.filter((x) => x.pass).length >= 2
+            : records[0]?.pass;
+        return `<article><small>0${i + 1} · ${done ? 'Зачёт' : db.lessons[k] ? 'Практика пройдена' : 'Новый урок'}</small><h2>${titles[k]}</h2><p>${hints[k]}</p>${btn('lesson:' + k, 'Практика', 'gold')}${btn('exam:' + k, 'Контроль')}<p>${['map', 'battle'].includes(k) ? 'Зачёт за 2 из 3' : 'Зачёт за последнюю попытку'} · ${records.map((x) => (x.pass ? '✓' : '×')).join(' ')}</p></article>`;
+    })
+        .join('')}</div>
+ <section><h2>Журнал обучения</h2>${table(['Задание', 'Режим', 'Первая попытка'], db.attempts.slice(0, 20).map((a) => [titles[a.key], a.exam ? 'Контроль' : 'Практика', a.reason]))}</section>`;
+}
+let guide = 0;
+function intro() {
+    const [name, body, selector] = [
+        [
+            'Крепость',
+            'Собери до трёх бойцов. На карточке каждого открываются гены, недостатки и особый приём.',
+            'inspect:' + db.hero,
+        ],
+        [
+            'Карта',
+            'Выбери светящийся узел. Между боями можно уйти с добычей. При поражении теряется добыча. Отряд вернётся в крепость.',
+            'plan',
+        ],
+        [
+            'Арена',
+            'В тренировке можно проверить порядок ходов без потерь. Выбирай бойца и приём. На следующем ходу ему понадобится отдых.',
+            'train',
+        ],
+        [
+            'План',
+            'На арене нажми на любой будущий ход и назначь бойца. Сравни два плана. Оптимум появится в хронике после боя.',
+            'history',
+        ],
+        [
+            'Ковен',
+            'Подбери пару одного класса и схему наследования. После скрещивания родители навсегда исчезнут, останется один потомок.',
+            'coven',
+        ],
+    ][guide];
+    document.querySelectorAll('.highlight').forEach((el) => el.classList.remove('highlight'));
+    document.querySelector('[data-do="' + selector + '"]')?.classList.add('highlight');
+    id('guide').innerHTML =
+        `<section><small>${guide + 1} / 5</small><h2>${name}</h2><p>${body}</p>${btn('nextIntro', guide === 4 ? 'К практике' : 'Далее', 'gold')}${btn('hideIntro', 'Закрыть')}</section>`;
+}
+function regionSelect() {
+    return pick('region', realms.slice(0, Math.min(4, db.open + 1)), chapter);
+}
+function opening() {
+    return `<section class="prologue">${landscape()}<div><small>Пролог　 /　 Первый колокол</small><h1>Последний звон</h1>
+ <p>Четыре колокола удерживают души за стенами крепости. Безликий нашёл у ворот двух уцелевших. Вместе они могут добраться до звонаря.</p>
+ <div class="crew">${party()
+        .map((p) => '<div>' + pet(p.n) + '<h2>' + names[p.n] + '</h2> I · ' + classLabel(p) + '</div>')
+        .join('')}</div>
+ ${btn('oath', 'Собрать отряд →', 'gold')}${btn('glossary', 'Что означают символы?')}</div></section>`;
+}
+function home() {
+    if (db.intro)
+        return opening();
+    const squad = party();
+    return `<div class="hero">${landscape()}<div><small>Крепость изгнанных　 /　 Район 0${chapter + 1}</small><h1>${realms[chapter]}</h1>
+ <p>${bosses[chapter]} · ${icon('heart')} ${bossHealth[chapter]}　${scripts[chapter].map((k) => icon(attacks[k][1], attacks[k][0] + ' · ' + attacks[k][4])).join(' ')}</p>
+ ${btn('plan', 'Карта похода →', 'gold')} <small>Добыча · тир ${tierLabel(chapter)}</small> ${btn('train', 'Тренировка с боссом')}${btn('glossary', 'Ресурсы')}</div></div>
+ <div class="regions">${realms.map((n, i) => btn('region:' + i, `<small>${i > db.open ? 'Закрыто' : elements[i][0] + '　' + (db.marks[i] || '')}</small><strong>${n}</strong>${icon('soul')} ${db.records[i]} / 24`, chapter === i ? 'on' : '', i > db.open)).join('')}</div>
+ ${db.open === 4 ? msg('Четыре колокола разбиты. Спасено по лучшим походам · ' + sum(db.records) + ' / 96') : ''}
+ <div class="line"><h2>Отряд · ${squad.length}/3</h2>${btn('classes', 'Классы')}${btn('coven', 'Ковен →')}</div>
+ <div class="crew">${[0, 1, 2]
+        .map((i) => {
+        const p = squad[i];
+        return p
+            ? btn('inspect:' + p.uid, pet(p.n) + '<div><b>' + names[p.n] + '</b> · ' + classLabel(p) + stats(p) + '</div>')
+            : btn('scroll', '＋ Выбрать из коллекции');
+    })
+        .join('')}</div>
+ <p>${db.list.length === 3 ? 'Выбери район и открой карту. Для безопасного боя нажми «Тренировка».' : 'Чтобы заменить бойца, выведи его из отряда и выбери другого.'}</p>
+ <h2 id="collection">Коллекция · ${db.list.length}/30</h2>${collection(false)}`;
+}
+function render() {
+    closePop();
+    id('hint').hidden = true;
+    muster();
+    id('guide').innerHTML = '';
+    const locked = view === 'road' || view === 'map' || db.intro || !!db.brood;
+    id('tabs').innerHTML = locked
+        ? '<small>' +
+            (db.intro
+                ? 'Пролог'
+                : db.brood
+                    ? 'Выбор потомства'
+                    : practice
+                        ? 'Безопасная тренировка'
+                        : 'Поход') +
+            '</small>'
+        : [
+            ['home', 'Крепость'],
+            ['coven', 'Ковен'],
+            ['study', 'Обучение'],
+            ['history', 'Хроника'],
+        ]
+            .map(([k, n]) => btn(k, n, k === view ? 'on' : ''))
+            .join('');
+    id('help').hidden = locked;
+    id('reset').hidden = locked;
+    id('fund').innerHTML = btn('glossary', icon('ash') + ' ' + db.ash, 'small');
+    id('app').innerHTML = {
+        home,
+        coven,
+        road,
+        report,
+        map: () => (session.aftermath ? aftermath() : dungeon()),
+        study: academy,
+        task: exercise,
+        history: historyView,
+    }[view]();
+    if (view === 'road')
+        session.selected = unit;
+    if (!practice)
+        save();
+}
+function nav(k) {
+    if (practice)
+        leavePractice();
+    stage = 0;
+    view = k;
+    render();
+    window.scrollTo(0, 0);
+}
+document.addEventListener('change', (e) => {
+    const el = e.target;
+    if (busy)
         return;
-    let [key, v] = button.dataset.do.split(':'), i = +v;
-    switch (key) {
-        case 'grades':
-            return popup('<h2>Оценка Беллмана</h2><p>' +
-                gradeGuide +
-                '</p><p>Победа над каждым стражем даёт ещё одно существо. Обход не даёт существ. В районах 1 и 2 добыча I тира, в районах 3 и 4 — II.</p>');
-        case 'rewardLab':
-            phase = 'lab';
-            tier = dropTier[chapter];
-            parents = [];
-            useSeal = false;
-            chapter = Math.min(3, chapter + 1);
-            save();
-            topView();
+    if (el.id === 'goal') {
+        goal = +el.value;
+        render();
+    }
+    if (el.id === 'scheme') {
+        scheme = +el.value;
+        render();
+    }
+    if (el.id === 'region') {
+        chapter = +el.value;
+        render();
+    }
+});
+document.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || busy)
+        return;
+    const [k, arg] = (b.dataset.do || b.id).split(':'), i = +arg;
+    if (!k)
+        return;
+    if (k !== 'nextIntro') {
+        id('guide').innerHTML = '';
+        document.querySelectorAll('.highlight').forEach((el) => el.classList.remove('highlight'));
+    }
+    switch (k) {
+        case 'help':
+            nav('home');
+            guide = 0;
+            intro();
+            return;
+        case 'nextIntro':
+            if (++guide === 5)
+                return nav('study');
+            intro();
+            return;
+        case 'hideIntro':
             break;
-        case 'swapPair':
+        case 'reset':
+            if (!confirm('Стереть прогресс этой кампании и начать со стартовой тройкой?'))
+                return;
+            freshDB();
+            chapter = tier = scheme = goal = 0;
+            parents = [];
+            seal = practice = false;
+            session = null;
+            return nav('home');
+        case 'home':
+        case 'history':
+        case 'study':
+        case 'coven':
+            return nav(k);
+        case 'region':
+            chapter = i;
+            break;
+        case 'tier':
+            tier = i;
+            break;
+        case 'classes':
+            return classBook(view === 'coven' ? tier : dropTier[chapter]);
+        case 'bookTier':
+            return classBook(i);
+        case 'glossary':
+            return glossary();
+        case 'oath':
+            oath();
+            return;
+        case 'scroll':
+            id('collection').scrollIntoView();
+            return;
+        case 'hero':
+            if (db.squad.includes(i)) {
+                if (db.squad.length === 1)
+                    return note('Нужен хотя бы один боец');
+                db.squad = db.squad.filter((j) => j !== i);
+            }
+            else if (db.squad.length < 3)
+                db.squad.push(i);
+            else
+                return note('Сначала освободи место в отряде');
+            break;
+        case 'scheme':
+            scheme = i;
+            break;
+        case 'population':
+            return populationBook();
+        case 'covenStep':
+            return navigateCovenStep(i);
+        case 'clearPair':
+            parents = [];
+            seal = false;
+            stage = 0;
+            break;
+        case 'stage':
+            stage = i;
+            break;
+        case 'plan':
+            startTrip();
+            return;
+        case 'train':
+            startTrip(true);
+            return;
+        case 'node':
+            site = i;
+            break;
+        case 'visit':
+            visit(i);
+            return;
+        case 'offer':
+            visit(i, 0);
+            return;
+        case 'rescue':
+            visit(i, 1);
+            return;
+        case 'returnMap':
+            if (view === 'map') {
+                session.aftermath = false;
+                render();
+            }
+            return;
+        case 'retreat':
+            if (view === 'road' &&
+                !practice &&
+                confirm('Выйти из похода? Отряд вернётся в крепость. Добыча этого похода будет потеряна.'))
+                finishTrip('Бегство');
+            return;
+        case 'exit':
+            if (view === 'map' && confirm('Завершить поход с текущей добычей?'))
+                finishTrip('Отступление');
+            return;
+        case 'unit':
+            unit = model.moves(room())[0] === -1 ? model.actor(room(), -1) : i;
+            break;
+        case 'slot':
+            planning = i;
+            draft = unit;
+            if (session.plans[i] >= 0)
+                draft = session.plans[i] >> 2;
+            break;
+        case 'draft':
+            draft = i;
+            break;
+        case 'cancelPlan':
+            planning = -1;
+            break;
+        case 'assign':
+            session.plans[planning] = i;
+            if (planning === room().turn && i >= 0)
+                unit = i >> 2;
+            planning = -1;
+            break;
+        case 'clearSlot':
+            delete session.plans[planning];
+            planning = -1;
+            break;
+        case 'wipe':
+            session.plans = {};
+            planning = -1;
+            break;
+        case 'compare':
+            compare();
+            return;
+        case 'pin':
+            session.saved = {
+                state: JSON.stringify(room()),
+                plans: copy(session.plans),
+                html: session.preview,
+            };
+            note('Вариант А сохранён');
+            break;
+        case 'recall':
+            session.plans = copy(session.saved.plans);
+            planning = -1;
+            break;
+        case 'eye':
+            checkMove(i);
+            return;
+        case 'leave':
+            leavePractice();
+            return;
+        case 'undo':
+            undo();
+            return;
+        case 'act':
+            return playTurn(i);
+        case 'review':
+            session = db.history[i];
+            view = 'report';
+            break;
+        case 'replay':
+            replay(i, +b.dataset.do.split(':')[2]);
+            return;
+        case 'catalog':
+            return popup('<h2>Тир ' +
+                ranks[tier] +
+                '</h2><div class="cards">' +
+                kinds[tier].map((n) => '<article>' + pet(n) + names[n] + '</article>').join('') +
+                '</div>');
+        case 'inspect':
+            return inspectPet(i);
+        case 'test':
+        case 'fight':
+            return checkPet(i, k);
+        case 'skin':
+            if (db.ash >= 2) {
+                const p = findPet(i), all = kinds[rank(p.n)];
+                p.n = all[(all.indexOf(p.n) + 1) % 3];
+                db.ash -= 2;
+            }
+            break;
+        case 'release':
+            if (db.list.length > 1 && confirm('Освободить существо навсегда?')) {
+                db.list = db.list.filter((x) => x.uid !== i);
+                parents = parents.filter((k) => k !== i);
+                db.hero = player().uid;
+            }
+            break;
+        case 'reserve':
+            return reserveView();
+        case 'claim':
+        case 'dust': {
+            const p = db.reserve.shift();
+            if (k === 'dust')
+                db.ash++;
+            else
+                storePet(p, true);
+            render();
+            return reserveView();
+        }
+        case 'parent':
+            if (!parents.includes(i) &&
+                (!db.list.includes(findPet(i)) ||
+                    parents.length >= 2 ||
+                    (parents.length && !compatible(findPet(parents[0]), findPet(i)))))
+                return note('Выбери двух бойцов одного класса');
+            stage = 0;
+            window.scrollTo(0, 0);
+            parents = parents.includes(i) ? parents.filter((x) => x !== i) : [...parents, i];
+            if (parents.length === 2)
+                stage = 1;
+            seal = false;
+            break;
+        case 'swap':
             parents.reverse();
             break;
         case 'seal':
-            useSeal = !useSeal;
+            seal = !seal;
             break;
+        case 'breed':
+            window.scrollTo(0, 0);
+            return breed();
+        case 'forecast':
+            forecast();
+            return;
+        case 'keep': {
+            const a = db.brood.keep;
+            db.brood.keep = a.includes(i) ? [] : [i];
+            break;
+        }
+        case 'accept':
+            return accept();
         case 'journal':
-            return journalView();
-        case 'pairLab':
-            return pairLab();
-        case 'useRule':
-            if (i >= 3)
-                parents.reverse();
-            mode = schemes[i % 3];
-            id('modal').close();
-            break;
-        case 'powers':
-            return powerGuide();
-        case 'roll':
-            return roll();
-        case 'breedLoot':
-            return lootBreeding(i);
-        case 'steer':
-            return steer();
-        case 'shape':
-            return shape(i);
-        case 'parent':
-            if (!book[i])
-                return;
-            useSeal = false;
-            if (parents.includes(i))
-                parents = parents.filter((k) => k !== i);
-            else {
-                if (parents.length === 2)
-                    parents.shift();
-                parents.push(i);
-            }
-            break;
-        case 'evolve':
-            return pairLab(true);
-        case 'pickChild':
-            return pickChild(i);
-        case 'confirmPair':
-            id('modal').close();
-            evolve();
+            return journal();
+        case 'lesson':
+        case 'exam':
+            return lesson(arg, '', k === 'exam');
+        case 'sample':
+            task.sampled = true;
+            id('sampleResult').textContent =
+                'Результат анализа · ' + names[task.idx] + ' — Aa. Другой неизвестный кандидат — AA.';
             return;
-        case 'allSpecies':
-            return showSpecies(i);
-        case 'reveal':
-            return endReveal();
-        case 'book':
-            return catalog();
-        case 'home':
-            phase = 'home';
-            id('modal').close();
-            topView();
-            break;
-        case 'lab':
-            useSeal = false;
-            phase = 'lab';
-            tier = rank(book[hero].n);
-            parents = [];
-            topView();
-            break;
-        case 'chapter':
-            if (i > cleared)
-                return;
-            chapter = i;
-            phase = 'home';
-            save();
-            topView();
-            break;
-        case 'choose':
-            return catalog(true);
-        case 'champion':
-            if (!book[i])
-                return;
-            hero = i;
-            phase = 'home';
-            id('modal').close();
-            save();
-            topView();
-            break;
-        case 'deploy':
-            if (book[i]) {
-                hero = i;
-                save();
-                launch();
-            }
+        case 'birth': {
+            if (Object.keys(task.answers).some((k) => !val('ans' + k)))
+                return note('Заполни источники всех признаков');
+            for (let j = 0; j < 4; j++)
+                id('ansm' + j).disabled = true;
+            task.born = true;
+            b.disabled = true;
+            task.answers.change = task.changed + 1;
+            task.labels.change = 'Мутация';
+            id('born').innerHTML =
+                '<p>Гены потомка · ' +
+                    task.child.join(' / ') +
+                    '</p>Изменившийся признак ' +
+                    pick('anschange', ['Выбери…', ...traits, 'Без мутации']);
             return;
-        case 'launch':
-            return launch();
-        case 'pin':
-            pinned = itinerary.slice();
-            break;
-        case 'unpin':
-            pinned = null;
-            break;
-        case 'restoreRoute':
-            itinerary = pinned.slice();
-            break;
-        case 'map':
-            editing = true;
-            topView();
-            break;
-        case 'resume':
-            editing = false;
-            topView();
-            break;
-        case 'path':
-            itinerary[Math.floor(i / 10)] = i % 10;
-            break;
-        case 'study':
-            return study();
-        case 'answer':
-            return study(quiz, i);
-        case 'continueStudy':
-            return study(quiz + 1);
-        case 'act':
-            return act(i);
-        case 'undo':
-            return undo();
-        case 'hint':
-            advice = !advice;
-            break;
-        case 'future':
-            return future();
-        case 'retreat':
-            return popup('<h2>Вернуться к воротам?</h2><p>Этот поход придётся начать заново. Коллекция и завершённые районы сохранятся.</p>' +
-                btn('home', 'Покинуть поход', 'gold wide'));
-        case 'tier':
-            tier = i;
-            id('modal').close();
-            save();
-            topView();
-            break;
-        case 'detail':
-            return detail(i);
-        case 'trainLab':
-            return openTour(4);
-        case 'return':
-            id('modal').close();
-            return;
-        case 'backChild':
-            return childView();
-        case 'release':
-            if (reserve)
-                popup('<h2>Отпустить потомка?</h2><p>Ты получишь 1 пепел. Родители не вернутся.</p>' +
-                    btn('releaseYes', 'Отпустить', 'gold wide') +
-                    btn('backFull', 'Назад', 'wide'));
-            return;
-        case 'releaseYes':
-            if (reserve) {
-                reserve = null;
-                pending = null;
-                echoes++;
-                id('modal').close();
-                save();
-                render();
-            }
-            return;
-        case 'collect':
-            return collect();
-        case 'replace':
-            return confirmReplace(i);
-        case 'replaceYes':
-            return collect(i);
-        case 'backFull':
-            return fullTier();
-        case 'ash':
-            if (pending?.chest && loot) {
-                echoes++;
-                id('modal').close();
-                nextLoot();
-            }
-            return;
-        case 'fresh':
-            id('modal').close();
-            restart();
-            topView();
+        }
+        case 'verify':
+            return verify();
+        case 'finish':
+            if (nextView === 'coven')
+                stage = 1;
+            return nav(nextView || 'study');
+        default:
             return;
     }
     render();
 });
-function pause() { }
-id('help').onclick = () => openTour();
-id('reset').onclick = () => {
-    pause();
-    popup('<h2>Начать заново?</h2><p>Вся коллекция и пройденные районы будут сброшены. Останется только Безликий I тира.</p>' +
-        btn('fresh', 'Начать заново', 'gold wide') +
-        '<br><br>');
-};
-id('modal').addEventListener('cancel', (e) => {
-    if (reserve || brood)
-        e.preventDefault();
-    if (id('modal').classList.contains('summoning')) {
-        e.preventDefault();
-        endReveal();
-    }
-});
-if (practice)
-    runTour();
-else
-    restart(true);
+restore();
+render();

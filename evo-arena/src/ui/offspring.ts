@@ -1,204 +1,124 @@
-function showSpecies(t) {
-  const list = species(t);
-  popup(
-    '<div class="eyebrow">Все виды · тир ' +
-      ranks[t] +
-      '</div><h2>Открыто ' +
-      list.filter((n) => same(n).length).length +
-      ' из 3</h2><div class="speciesList">' +
-      list
-        .map((n) => {
-          const num = same(n).length;
-          return (
-            '<div class="speciesRow">' +
-            pet(n) +
-            '<div><h3>' +
-            names[n] +
-            '</h3><small>' +
-            gift(n) +
-            '</small></div><b class="' +
-            (num ? 'ok' : '') +
-            '">' +
-            (num ? 'В наличии: ' + num : 'Не открыт') +
-            '</b></div>'
-          );
-        })
-        .join('') +
-      '</div><p>Вид определяет облик. Сила зависит от наследования, тира и мутации.</p>',
-  );
-}
-let revealTimer = null;
-function reveal() {
-  const delta = Math.max(0, rank(pending.n) - Math.min(...pending.origin.parents.map(rank)));
-  const colours = ['#bcafb0', '#7ddcff', '#ffbd55'],
-    time = [1200, 1750, 2200][delta];
-  const sparks = Array.from({ length: [4, 20, 48][delta] }, (_, i) => {
-    let angle = i * 137.508,
-      r = 40 + ((i * 41) % 54) * (delta + 1) * 0.7;
-    return (
-      '<i style="--dx:' +
-      Math.round(Math.cos(angle) * r) +
-      'px;--dy:' +
-      Math.round(Math.sin(angle) * r) +
-      'px;--delay:' +
-      (i % 6) * 23 +
-      'ms"></i>'
-    );
-  }).join('');
-  const inscription = variation(pending.origin);
-  popup(
-    '<div class="summon level' +
-      delta +
-      '" style="--light:' +
-      colours[delta] +
-      ';--duration:' +
-      time +
-      'ms"><div class="eyebrow">Ковен · Скрещивание</div><div class="ritual">' +
-      '<div class="orbit"></div><div class="orbit inner"></div>' +
-      pending.origin.parents.map((n, k) => pet(n, 'source source' + k)).join('') +
-      '<div class="flare"></div>' +
-      sparks +
-      pet(pending.n, 'spawn') +
-      '</div><div class="inscription"><h2>' +
-      inscription +
-      '</h2><b>' +
-      names[pending.n] +
-      ' · тир ' +
-      ranks[rank(pending.n)] +
-      '</b></div>' +
-      btn('reveal', 'Пропустить', 'tiny') +
-      '</div>',
-  );
-  id('modal').classList.add('summoning');
-  if (!practice)
-    revealTimer = setTimeout(
-      endReveal,
-      matchMedia('(prefers-reduced-motion: reduce)').matches ? 650 : time + 400,
-    );
-}
-function endReveal() {
-  if (!id('modal').classList.contains('summoning')) return;
-  clearTimeout(revealTimer);
-  id('modal').classList.remove('summoning');
-  childView();
-}
-
-function fullTier() {
-  const p = pending,
-    t = rank(p.n);
-  popup(
-    '<div class="eyebrow">Тир ' +
-      ranks[t] +
-      ' · 10 / 10</div><h2>Кого заменить?</h2><p>Все места заняты. Сравни характеристики и выбери, с кем расстаться. Активного спутника можно заменить только потомком, который займёт его место.</p>' +
-      table(
-        ['Существо', 'HP', 'Атака', 'Скор.', 'Броня', ''],
-        [
-          ['Новый · ' + names[p.n] + '<br>' + rating(p) + '<br>' + badge(p), ...p.v, ''],
-          ...ids(t).map((i) => [
-            tag(i) + '<br>' + rating(book[i]) + '<br>' + badge(book[i]),
-            ...book[i].v,
-            btn(
-              'replace:' + i,
-              hero === i && p.chest ? 'Спутник' : 'Заменить',
-              'tiny',
-              hero === i && p.chest,
-            ),
-          ]),
-        ],
-      ) +
-      (p.chest
-        ? btn('ash', 'Оставить коллекцию и получить 1 пепел', 'gold wide')
-        : btn('release', 'Отпустить потомка за 1 пепел', 'wide')),
-  );
-}
-function confirmReplace(i) {
-  if (!pending || !book[i] || rank(book[i].n) !== rank(pending.n) || (hero === i && pending.chest))
+function breed() {
+  const pair = parents.map(findPet);
+  if (stage !== 2 || !validPair(pair) || db.brood || busy) return;
+  const label = pair.map((p) => names[p.n] + ' №' + p.uid).join(' и ');
+  if (
+    !confirm(
+      label +
+        ' навсегда исчезнут из коллекции и отряда. Ты получишь одного потомка. Отменить скрещивание нельзя. Продолжить?',
+    )
+  )
     return;
-  popup(
-    '<h2>Заменить ' +
-      tag(i) +
-      '?</h2><p>Этот экземпляр исчезнет. На его место придёт ' +
-      names[pending.n] +
-      '.</p>' +
-      btn('replaceYes:' + i, 'Подтвердить замену', 'gold wide') +
-      btn('backFull', 'Вернуться к списку', 'wide'),
-  );
-}
-function collect(replace = null) {
-  if (!pending) return;
-  let p = pending,
-    t = rank(p.n),
-    dupe = same(p.n).length > 0;
-  if (!p.chest && offspringId !== null) {
-    // Сохранение изменений не создаёт вторую копию потомка.
-    if (!book[offspringId]) return;
-    book[offspringId] = p;
-    recordChild(p);
-    echoes -= p.origin.price || 0;
-    offspringId = null;
-    pending = null;
-    id('modal').close();
-    save();
-    render();
-    topView();
-    return;
-  }
-  if (!p.chest && !reserve) return;
-  if (ids(t).length >= 10) {
-    if (replace === null) return fullTier();
-    if (!ids(t).includes(replace) || (hero === replace && p.chest)) return;
-    delete book[replace];
-    if (recent === replace) recent = null;
-    parents = parents.filter((i) => i !== replace);
-  }
-  let i = storePet(p);
-  pending = null;
-  if (p.chest) {
-    if (dupe) echoes++;
-    firstPower = false;
-    nextLoot();
-    popup(
-      '<div class="reward"><div class="eyebrow">' +
-        (dupe ? 'Новый экземпляр · +1 пепел' : 'Новый вид') +
-        '</div>' +
-        pet(p.n) +
-        '<h2>' +
-        tag(i) +
-        ' · тир ' +
-        ranks[t] +
-        '</h2>' +
-        badge(p, true) +
-        '<p>В этом тире занято ' +
-        ids(t).length +
-        ' из 10 мест.</p></div>' +
-        table(traits, [p.v]) +
-        btn('champion:' + i, 'Выбрать спутником', 'gold wide') +
-        btn('breedLoot:' + i, 'В ковен', 'wide'),
-    );
-    return;
-  }
-  recordChild(p);
-  echoes -= p.origin.price || 0;
-  reserve = null;
-  recent = i;
-  hero = i;
+  const before = bloodline(skill(pair[0]));
+  const t = weighted(odds(pair, seal));
+  const child = offspring(pair, scheme, t, kinds[t][rnd(kinds[t].length)]);
+  const forecast = db.forecasts[forecastKey()];
+  const slot = db.squad.findIndex((uid) => parents.includes(uid));
+  if (seal) db.seals[rank(pair[0].n)]--;
+  db.list = db.list.filter((p) => !parents.includes(p.uid));
+  db.squad = db.squad.filter((uid) => !parents.includes(uid));
+  storePet(child);
+  const reserved = db.reserve.includes(child);
+  if (slot >= 0 && !reserved) db.squad.splice(slot, 0, child.uid);
+  const b = {
+    before,
+    after: bloodline(skill(child)),
+    goal,
+    forecast,
+    pair: copy(pair),
+    children: [copy(child)],
+    keep: [child.uid],
+    q: chapter,
+    t,
+    scores: [...pair, child].map((p) => fitness(p)),
+  };
+  db.journal.unshift(b);
+  db.journal.length = Math.min(24, db.journal.length);
   parents = [];
-  resetPlan();
-  if (ids(tier).length < 2) tier = t;
-  id('modal').close();
-  save();
+  seal = false;
+  stage = 0;
+  tier = t;
+  muster();
   render();
-  topView();
+  popup(`${steps(4)}<h2>${names[child.n]} · ${gift(child.n)}</h2>
+  <div class="spoils">${pet(child.n)}<div>${classLabel(child, true)}${stats(child)}${traitsOf(child)}</div></div>
+  <p>${reserved ? 'Тир заполнен. Потомок в резерве.' : slot >= 0 ? 'Потомок занял место в отряде.' : 'Потомок добавлен в коллекцию.'} Родители остались только в родословной.</p>
+  ${candidateGenes(child, goal)}${selectionReport(b)}${btn('journal', 'Разбор наследования', 'gold')}${btn('inspect:' + child.uid, 'Гены и родословная')}`);
 }
+function candidateGenes(p, target = db.brood.goal) {
+  const j = target - 1;
+  const copies = features
+    .map((_, i) => (p.dna[i] && !active(p, i) ? badge(i, true) : ''))
+    .filter(Boolean);
+  return `<div class="genesNote">${j >= 0 ? '<b>' + features[j] + ' · копий ' + p.dna[j] + '/2</b>' : ''}<div>${copies.length ? 'Скрытые · ' + copies.join(' ') : 'Нет скрытых копий'}</div></div>`;
+}
+function selectionReport(b) {
+  if (!b.before || !b.after) return '';
+  const lost = features.filter((_, i) => !flaw(i) && b.before.carriers[i] && !b.after.carriers[i]);
+  const chosen = b.children.find((p) => b.keep.includes(p.uid));
+  const negatives = defectGenes.filter((i) => active(chosen, i));
+  return `<div class="lineReport"><b>Поколение ${chosen.gen} · ${names[chosen.n]} №${chosen.uid}</b> · в роду ${b.before.count} → ${b.after.count}
+ ${lost.length ? '<p class="bad">Утрачен последний носитель в классе · ' + lost.join(', ') + '. Вернуть признак можно с новым бойцом или мутацией.</p>' : ''}
+ ${negatives.map((j) => '<p class="bad">' + features[j] + ' · ' + effects[j] + (chosen.origin.defects.includes(j) ? ' · родство' : chosen.origin.mutations.includes(j) ? ' · мутация' : ' · наследование') + '</p>').join('')}
+ ${b.after.count < 2 ? '<p>Линия остановилась. Найди ещё одного бойца этого класса.</p>' : ''}</div>`;
+}
+// Только для незавершённого отбора в сохранениях предыдущей версии.
+function offspringView() {
+  const { pair, children, keep, t } = db.brood;
 
-function creature(
-  n: number,
-  g: number[],
-  origin: Creature['origin'] = null,
-  power: string = origin?.power || null,
-): Creature {
-  if (g[0] < 50) g = startingStats(g, n);
-  let p = { n, g, v: g.slice(), origin, power };
-  if (power === 'life') p.v[0] = Math.ceil(p.v[0] * 1.12);
-  return p;
+  return `${steps(4)}<div class="line"><h1>Завершение старого отбора · ${ranks[t]}</h1><b>${realms[chapter]}</b></div>
+ <section><h3>${pair.map((x) => names[x.n]).join(' × ')}</h3>
+ <p>Цель · ${db.brood.goal && flaw(db.brood.goal - 1) ? 'избежать ' : ''}${features[db.brood.goal - 1] || 'Лучший исход похода'}. Выбери одного. Буква под геном — родитель, число — изменение. ${inTier(t).length >= 10 ? 'Тир заполнен — потомок уйдёт в резерв.' : 'Остальные исчезнут.'}</p>
+ <div class="cards">${children.map((p) => card(p, btn('keep:' + p.uid, keep.includes(p.uid) ? '✓ Оставить' : 'Выбрать', keep.includes(p.uid) ? 'on' : ''))).join('')}</div>
+ ${btn('accept', keep.length ? 'Забрать · ' + names[findPet(keep[0]).n] : 'Выбери потомка', 'gold', !keep.length)}</section>`;
+}
+function accept() {
+  const b = db.brood;
+  if (b?.keep.length !== 1) return;
+  const chosen = b.children.filter((x) => b.keep.includes(x.uid));
+  if (chosen.length !== 1) return;
+  storePet(chosen[0]);
+  b.after = bloodline(skill(chosen[0]));
+  muster();
+  db.journal.unshift({ ...b, scores: [...b.pair, ...b.children].map((x) => fitness(x, b.q)) });
+  db.journal.length = Math.min(24, db.journal.length);
+  db.brood = null;
+  stage = 0;
+  tier = b.t;
+  view = 'coven';
+  render();
+  journal();
+}
+function journal() {
+  popup(
+    '<h2>Журнал селекции</h2><p>Одиночная проба против ослабленной копии босса. А и Б — источники генов.</p>' +
+      (db.journal
+        .map(
+          (
+            b,
+            k,
+          ) => `<details ${!k ? 'open' : ''}><summary>${realms[b.q]} · ${b.pair.map((x) => names[x.n]).join(' × ')} · родство ${Math.round(100 * b.children[0].origin.kin)}%</summary>
+ ${selectionReport(b)}${b.goal ? msg('Цель · ' + (flaw(b.goal - 1) ? 'избежать ' : '') + features[b.goal - 1] + '. ' + (b.children.some((x) => b.keep.includes(x.uid) && x.dna[b.goal - 1]) ? 'Копия сохранена у потомка.' : 'У потомка копии нет.')) : ''}${b.forecast ? msg(b.forecast) : ''}${table(
+   ['Роль', 'Существо', 'Лучший исход', 'Изменения'],
+   [...b.pair, ...b.children].map((p, i) => {
+     const o = p.origin;
+     return [
+       i < 2
+         ? 'Родитель'
+         : b.children.length === 1
+           ? 'Потомок'
+           : b.keep.includes(p.uid)
+             ? 'Оставлен'
+             : 'Отпущен',
+       names[p.n] + ' · ' + p.uid,
+       result(b.scores[i]),
+       i < 2
+         ? p.g.join(' / ')
+         : `${o.mask.map((x) => (x ? 'Б' : 'А')).join('')} · ${o.raw.join('/')} → ${p.g.join('/')} · ${traits[o.axis]} ${o.rate}% · мутации ${o.mutations.map((j) => features[j]).join(', ') || '—'} · родство добавило ${o.defects.map((j) => features[j]).join(', ') || '—'}`,
+     ];
+   }),
+ )}<p>${Math.max(...b.children.filter((p) => b.keep.includes(p.uid)).map((p) => b.scores[b.children.indexOf(p) + 2])) > Math.max(...b.scores.slice(0, 2)) ? 'Лучший родитель превзойдён.' : 'Родительский максимум не превышен.'}</p></details>`,
+        )
+        .join('') || 'Скрещиваний ещё не было.'),
+  );
 }

@@ -2,6 +2,7 @@
   "name": "evo-arena",
   "private": true,
   "scripts": {
+    "test": "node test.cjs",
     "build": "tsc -p .",
     "check": "tsc -p . --noEmit"
   },
