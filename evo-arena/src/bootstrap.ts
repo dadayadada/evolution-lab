@@ -1,4 +1,4 @@
-const saveKey = 'lastBellParty2',
+const saveKey = 'lastBellDungeon1',
   rooms = ['Ворота', 'Костёр', 'Темница', 'Алтарь', 'Бастион', 'Колокольня'];
 function btn(key: string, text: string, cl = '', off = false) {
   return `<button data-do="${key}" class="${cl}" ${off ? 'disabled' : ''}>${text}</button>`;

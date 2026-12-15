@@ -1,74 +1,47 @@
-function result(v: number) {
-  if (v < WIN) return 'Поражение';
-  const r = v - WIN;
-  return (
-    'Победа · ' +
-    Math.floor(r / 20000) +
-    ' в живых · ' +
-    Math.floor((r % 20000) / 10) +
-    ' HP · ' +
-    (9 - (r % 10)) +
-    ' х.'
-  );
+// Приспособленность оценивается для тройки в контексте уже сыгранного боя.
+// Подмена выполняется только над копией и не выдаёт повторных наград.
+function swapExperiment(t) {
+  const pool = db.list.filter((p) => !p.wounded && !t.team.some((x) => x.uid === p.uid));
+  if (!pool.length) return '';
+  return `<div class="geneLab"><label>Вместо ${pick(
+    'oldSlot',
+    t.team.map((p, i) => i + 1 + '. ' + identity(p) + ' · ' + classes[skill(p)][0]),
+  )}</label>
+ <select aria-label="Замена" id="newUnit">${pool.map((p) => `<option value="${p.uid}">${identity(p)} · ${classes[skill(p)][0]} · ${p.v[0]} HP</option>`).join('')}</select>
+ ${btn('simulate', 'Проверить замену')}</div>`;
 }
-const fitMemo = new Map<string, number>();
-function fitness(p: Creature, q = chapter) {
-  const key = [q, skill(p), ...p.v, ...features.map((_, i) => +active(p, i))].join();
-  if (!fitMemo.has(key)) {
-    if (fitMemo.size > 300) fitMemo.clear();
-    // Одинаковая проверка каждой линии: одиночный бой против ослабленной копии босса.
-    const trial = encounter(q, 'boss');
-    trial.hp = Math.round(trial.hp * 0.72);
-    trial.scale *= 0.64;
-    const m = rulesFor([p], trial);
-    fitMemo.set(key, m.solve(m.fresh()));
-  }
-  return fitMemo.get(key);
+function simulate() {
+  const team = copy(session.team),
+    p = findPet(val('newUnit')),
+    slot = val('oldSlot');
+  if (!p || p.wounded) return;
+  const title = identity(team[slot]) + ' → ' + identity(p);
+  team[slot] = copy(p);
+  compareExpedition(session, team, title);
 }
-function checkPet(i, kind) {
-  const p = findPet(i),
-    cost = kind === 'test' ? 2 : 1;
-  if (!p || db.ash < cost || (kind === 'test' ? p.tested : p.known[chapter] != null)) return;
-  db.ash -= cost;
-  if (kind === 'test') p.tested = true;
-  else p.known[chapter] = fitness(p);
-  render();
-  inspectPet(i);
-}
-async function forecast() {
-  const pair = parents.map(findPet),
-    key = forecastKey();
-  if (!validPair(pair) || db.ash < 3 || db.forecasts[key] || busy) return;
-  busy = true;
-  const best = Math.max(...pair.map((p) => fitness(p))),
-    N = 60;
-  let win = 0,
-    hp = 0,
-    souls = 0,
-    better = 0;
-  try {
-    for (let i = 0; i < N; i++) {
-      if (i % 5 === 0) {
-        note('Гадание · ' + i + ' / ' + N);
-        await new Promise((r) => setTimeout(r, 5));
-      }
-      const t = weighted(odds(pair, seal)),
-        v = fitness(offspring(pair, scheme, t, kinds[t][0], true));
-      if (v >= WIN) win++;
-      if (v > best) better++;
-      if (v >= WIN) {
-        hp += Math.floor((v % 20000) / 10);
-      }
-    }
-    db.forecasts[key] =
-      `Оценка по ${N} пробам для потомка · победа ${Math.round((100 * win) / N)}% · в среднем ${(hp / N).toFixed(1)} HP · лучше родителей ${Math.round((100 * better) / N)}%`;
-    db.ash -= 3;
-    note('Гадание завершено');
-    render();
-  } finally {
-    busy = false;
-  }
-}
-function forecastKey() {
-  return [chapter, ...parents, scheme, +seal].join(':');
+function compareExpedition(t, team: Creature[], title: string) {
+  const other = planDungeon(team, t.round);
+  popup(`<h2>${title}</h2><p>Пересчёт с первого зала. Коллекция и награды не изменятся.</p>
+ <h3>Было · ${t.type} · ${t.score} балл.</h3>${routePanel(t.team, t.battles)}
+ <h3>После изменения · ${other.type} · ${other.score} балл.</h3>${routePanel(team, other.battles)}
+ ${table(
+   ['Зал', 'Приказы до', 'Приказы после'],
+   phases.map((name, j) => {
+     const orders = (sim, roster) => {
+       const b = sim.battles[j];
+       if (!b) return '—';
+       const p = roster[b.slot];
+       return (
+         identity(p) +
+         ' · ' +
+         b.policy.steps
+           .map((s) =>
+             s.chosen.c === RETREAT ? 'Отход' : describe([p], s.chosen.c).split(' · ')[1],
+           )
+           .join(' → ')
+       );
+     };
+     return [name, orders(t, t.team), orders(other, team)];
+   }),
+ )}`);
 }

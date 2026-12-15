@@ -2,21 +2,21 @@
 const restPercent = 20;
 const restHP = (maxHP: number) => Math.round((maxHP * restPercent) / 100);
 const attacks = [
-  ['Выпад', 'sword', 26, 'физ.', 'Обычный удар'],
-  ['Сокрушение', 'smash', 68, 'физ.', 'Тяжёлый удар'],
-  ['Испепеление', 'fire', 39, 'огонь', 'Ожог · 6 HP ещё три хода'],
-  ['Заморозка', 'ice', 32, 'лёд', 'Боец пропустит два хода'],
-  ['Заражение', 'toxin', 20, 'яд', 'Через три хода −32 HP'],
-  ['Вампиризм', 'fang', 35, 'физ.', 'Лечится на величину урона'],
+  ['Выпад', 'sword', 6, 'физ.', 'Обычный удар'],
+  ['Сокрушение', 'smash', 17, 'физ.', 'Тяжёлый удар'],
+  ['Испепеление', 'fire', 10, 'огонь', 'Ожог · 2 HP ещё три хода'],
+  ['Заморозка', 'ice', 8, 'лёд', 'Боец пропустит два хода'],
+  ['Заражение', 'toxin', 5, 'яд', 'Через три хода −8 HP'],
+  ['Вампиризм', 'fang', 9, 'физ.', 'Лечится на величину урона'],
   ['Панцирь', 'shield', 0, 'защита', 'Снижает получаемый урон на 80%'],
   ['Отражение', 'mirror', 0, 'аура', 'Отражает половину удара'],
-  ['Казнь', 'skull', 22, 'физ.', 'Убивает цель ниже 30% HP'],
-  ['Проклятие', 'moon', 12, 'чары', 'Блок закрыт на следующий ход'],
-  ['Цепи', 'link', 20, 'чары', 'Тот же боец ходит снова'],
-  ['Метка смерти', 'target', 14, 'чары', 'Следующий урон по цели удвоен'],
-  ['Буря', 'storm', 26, 'все', 'Бьёт каждого в отряде'],
-  ['Пробитие', 'pierce', 42, 'физ.', 'Игнорирует броню'],
-  ['Безмолвие', 'eye', 17, 'чары', 'Особенности цели отключены на два хода'],
+  ['Казнь', 'skull', 6, 'физ.', 'Убивает цель ниже 30% HP'],
+  ['Проклятие', 'moon', 3, 'чары', 'Блок закрыт на следующий ход'],
+  ['Цепи', 'link', 5, 'чары', 'На следующий ход нельзя отступить или блокировать'],
+  ['Метка смерти', 'target', 4, 'чары', 'Следующий урон по цели удвоен'],
+  ['Буря', 'storm', 6, 'все', 'Физический урон бури'],
+  ['Пробитие', 'pierce', 10, 'физ.', 'Игнорирует броню'],
+  ['Безмолвие', 'eye', 4, 'чары', 'Особенности цели отключены на два хода'],
   ['Передышка', 'heart', 0, 'отдых', `Восстанавливает ${restPercent}% максимального здоровья`],
 ] as const;
 const scripts = [
@@ -39,6 +39,10 @@ type Encounter = {
   bonus: number;
   boss: boolean;
   second?: number;
+  binding?: boolean;
+  veil?: boolean;
+  frost?: boolean;
+  miasma?: boolean;
 };
 function encounter(q: number, type: string, bonus = 0): Encounter {
   const boss = type === 'boss',
@@ -47,6 +51,10 @@ function encounter(q: number, type: string, bonus = 0): Encounter {
   return {
     q,
     boss,
+    binding: q >= 2 && hard,
+    veil: q === 3 && boss,
+    frost: q === 1 && boss,
+    miasma: q === 2 && boss,
     bonus,
     title: boss ? bosses[q] : hard ? elites[q] : duo ? 'Парный дозор' : enemies[q],
     art: boss ? bossArt[q] : hard ? eliteArts[q] : arts[q],
@@ -54,10 +62,10 @@ function encounter(q: number, type: string, bonus = 0): Encounter {
     hp: (boss
       ? bossHealth
       : hard
-        ? [185, 218, 253, 290]
+        ? [48, 51, 56, 61]
         : duo
           ? [164, 190, 220, 252]
-          : [112, 137, 163, 190])[q],
+          : [38, 40, 49, 53])[q],
     pattern: boss
       ? scripts[q]
       : hard
@@ -87,6 +95,12 @@ type Fight = {
   skin: number;
   ghost: number;
   poison: number;
+  panic: number;
+  revenge: boolean;
+  sacrifice: number;
+  taunt: number;
+  memory: number;
+  dispel: number;
 };
 const zeros = (team: Creature[]) => team.map(() => 0);
 function battleStart(team: Creature[], hp = team.map((p) => p.v[0])): Fight {
@@ -109,86 +123,66 @@ function battleStart(team: Creature[], hp = team.map((p) => p.v[0])): Fight {
     skin: 0,
     ghost: 0,
     poison: 0,
+    panic: 0,
+    revenge: false,
+    sacrifice: 0,
+    taunt: -1,
+    memory: 0,
+    dispel: 0,
   };
 }
 const WIN = 100000;
-const actions = ['Удар', 'Блок', 'Кровавый обет', 'Особенность', 'Пропустить'];
+const actions = ['Удар', 'Блок', 'Кровавый обет', 'Особенность', 'Пропустить', 'Срыв чар'];
 // Номера первых трёх классов сохранены для старых коллекций.
 const classes = [
   [
-    'Штурмовик',
-    'Рывок',
+    'Лучник',
+    'Сквозной выстрел',
     '×1,6 атаки, игнорирует панцирь',
     '#ffbd6b',
-    'M2 8h6M1 12h4M2 16h3M6 18l6-11 10-4-4 10-11 6M7 17L22 3M5 14l5 5',
+    'M3 3Q22 2 21 21L3 3ZM3 21L21 3M15 3H21V9',
   ],
   [
-    'Целитель',
+    'Маг',
     'Исцеление',
-    'Восстанавливает 30% максимума HP каждому живому бойцу и снимает ожоги. Без удара',
+    'Восстанавливает 30% максимума HP бойцу и снимает ожоги. Без удара',
     '#74e9b0',
     'M12 21C9 18 2 14 2 8a5 5 0 0 1 10-2A5 5 0 0 1 22 8c0 6-7 10-10 13ZM9 11h6m-3-3v6',
   ],
   [
-    'Защитник',
-    'Купол',
-    'Удар ×0,8 и защита всего отряда от ответного удара',
+    'Воин',
+    'Стена щитов',
+    'Удар ×0,8 и защита бойца от ответного удара',
     '#8bd2ff',
     'M2 18a10 10 0 0 1 20 0H2ZM12 3v2M3 5l2 2m16-2-2 2M8 12l4-2 4 2-1 3-3 3-3-3Z',
-  ],
-  [
-    'Некромант',
-    'Воскрешение',
-    'Возвращает первого павшего в порядке отряда с 30% HP. Без удара',
-    '#ce9bff',
-    'M7 17a7 7 0 1 1 10 0v5H7ZM9 14h1m4 0h1m-4 8v-3m3 3v-3M12 8V1M9 4l3-3 3 3',
-  ],
-  [
-    'Берсерк',
-    'Ярость',
-    'От ×1 до ×3 атаки. Каждые потерянные 10% HP добавляют ×0,2',
-    '#ff7973',
-    'M3 3l6 4h6l6-4-2 9-7 10-7-10ZM7 11l3 2m7-2-3 2m-2-6-1 3h2l-1 6',
-  ],
-  [
-    'Алхимик',
-    'Отрава',
-    'Удар ×0,8 и 8 урона в каждый из четырёх следующих ходов. Яд не суммируется',
-    '#bada69',
-    'M8 2h8m-6 0v7L3 19q-1 3 2 3h14q3 0 2-3L14 9V2M7 14q3-2 5 0t5 0m-8 4h1m5-1h1',
-  ],
-  [
-    'Хрономант',
-    'Перемотка',
-    'Удар ×1 и снятие усталости со всех, включая себя. Лёд остаётся',
-    '#78eee3',
-    'M6 3h12M6 21h12M7 3v4l10 10v4M17 3v4L7 17v4M3 16Q0 10 4 6M1 6h3v3m17-1q3 6-1 10m3 0h-3v-3',
-  ],
-  [
-    'Инквизитор',
-    'Запрет',
-    'Удар ×0,7 и отмена приёма врага в этот ход, включая панцирь или лечение. Обычный выпад не отменяется',
-    '#f7db86',
-    'M1 12Q12-2 23 12 12 26 1 12ZM8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0ZM3 21 21 3',
   ],
 ] as const;
 const skillName = (p) => classes[skill(p)][1];
 function actionName(p, a) {
+  if (a === 1 && skill(p) === 1) return 'Барьер';
+  if (a === 2 && skill(p) === 0) return 'Мощный выстрел';
   return a === 3 ? skillName(p) : actions[a];
 }
 function actionHint(p, a) {
   const row = classes[skill(p)];
   return [
     'Атака · +1 сила',
-    'Без урона врагу. Блок на 1 ход, затем 2 хода отдыха',
+    skill(p) === 1
+      ? 'Барьер блокирует физический урон и стихии'
+      : 'Блок на 1 ход, затем 2 хода отдыха',
     '×2,5 атаки · −2 силы, плата 10% HP',
     row[0] + ' · ' + row[2] + ' · раз за бой',
     'Нет готовых бойцов',
+    effects[45],
   ][a];
 }
+// Коды 0–11 — прежние четыре приёма каждого бойца, 12–14 — наследуемый приём.
+const moveIndex = (c: number) => (c < 0 ? 4 : c >= 12 ? 5 : c % 4);
+const unitIndex = (c: number) => (c >= 12 ? c - 12 : c >> 2);
 function rulesFor(team: Creature[], enemy: Encounter) {
   const cache = new Map<string, number>(),
     N = team.length;
+  const support = team.reduce((bits, p, i) => (skill(p) === 0 ? bits : bits | (1 << i)), 0);
   const flags = team.map((p) => features.map((_, j) => active(p, j)));
   const is = (s: Fight, i: number, k: number) => !s.mute[i] && flags[i][k];
   function fresh(hp = team.map((p) => p.v[0])) {
@@ -199,10 +193,28 @@ function rulesFor(team: Creature[], enemy: Encounter) {
     const p = team[i];
     if (!p || !s.hp[i]) return 'Выбыл';
     if (s.chain && i !== s.last && s.hp[s.last]) return 'Цепи';
-    if (is(s, i, 26) && s.hp[i] < 0.3 * p.v[0]) return 'Трусость';
+    if (s.panic & (1 << i)) return 'Паника';
+    const peaceful = a === 1 || (a === 3 && skill(p) === 1);
+    if (!peaceful && is(s, i, 26) && s.hp[i] < 0.3 * p.v[0]) return 'Трусость';
+    if (
+      !peaceful &&
+      is(s, i, 38) &&
+      s.hp.some((h, j) => j !== i && h > 0 && h < team[j].v[0] * 0.3)
+    )
+      return 'Пацифизм';
+    if (a === 1 && is(s, i, 33)) return 'Агрессивность';
+    if (a === 2 && is(s, i, 34)) return 'Осторожность';
+    if (a === 5) {
+      if (!is(s, i, 45) || s.dispel & (1 << i)) return 'Нет Срыва чар';
+      if (!s.power) return 'Нужна сила';
+      if (![2, 3, 4, 9, 10, 11, 14].includes(enemy.pattern[s.turn])) return 'Нет заклинания';
+    }
+    if (N === 1 && a === 3 && is(s, i, 36) && s.turn < 2) return 'Растерянность';
+    if (N === 1 && a === 2 && is(s, i, 38) && s.foe < enemy.hp * 0.3) return 'Милосердие';
     if (s.ice[i]) return 'Заморозка';
-    if (s.tired[i] && !s.chain && s.hp.filter(Boolean).length > 1) return 'Усталость';
+    if (s.tired[i] && !s.chain && (N === 1 || s.hp.filter(Boolean).length > 1)) return 'Усталость';
     if (a === 1) {
+      if (N === 1 && s.chain) return 'Цепи';
       if (s.curse) return 'Проклятие';
       if (s.cd) return 'Блок через ' + s.cd + ' х.';
     }
@@ -212,8 +224,6 @@ function rulesFor(team: Creature[], enemy: Encounter) {
     }
     if (a === 3) {
       if (s.mute[i]) return 'Безмолвие';
-      if (skill(p) === 3 && !s.hp.includes(0)) return 'Нет павших';
-      if (skill(p) === 7 && enemy.pattern[s.turn] === 0) return 'Обычный выпад';
       if (s.used & (1 << i)) return 'Уже применено';
     }
     return '';
@@ -222,16 +232,22 @@ function rulesFor(team: Creature[], enemy: Encounter) {
   function moves(s: Fight) {
     const list: number[] = [];
     if (over(s)) return list;
-    for (let i = 0; i < N; i++)
-      if (!reason(s, i, 0)) for (let a = 0; a < 4; a++) if (!reason(s, i, a)) list.push(i * 4 + a);
+    for (let i = 0; i < N; i++) {
+      const prior = ((s.memory >> (3 * i)) & 7) - 1;
+      const repeat = is(s, i, 37) && prior >= 0 && !reason(s, i, prior);
+      for (const a of [0, 1, 2, 3, 5]) {
+        if (repeat && a !== prior) continue;
+        if (!reason(s, i, a)) list.push(a === 5 ? 12 + i : i * 4 + a);
+      }
+    }
     return list.length ? list : [-1];
   }
-  const actor = (s: Fight, c: number) => (c < 0 ? s.hp.findIndex(Boolean) : c >> 2);
+  const actor = (s: Fight, c: number) => (c < 0 ? s.hp.findIndex(Boolean) : unitIndex(c));
   const base = (t: number) => Math.round(attacks[enemy.pattern[t]][2] * enemy.scale);
   function step(s: Fight, c: number) {
     const i = actor(s, c),
       p = team[i],
-      a = c < 0 ? 4 : c % 4,
+      a = moveIndex(c),
       k = enemy.pattern[s.turn],
       mask = 1 << i;
     const dec = (x) => Math.max(0, x - 1);
@@ -249,6 +265,8 @@ function rulesFor(team: Creature[], enemy: Encounter) {
       virus: s.virus.map(dec),
       mute: s.mute.map(dec),
       poison: dec(s.poison),
+      panic: 0,
+      taunt: -1,
     };
     const has = (j: number) => is(s, i, j),
       spec = a === 3 ? skill(p) : -1;
@@ -257,102 +275,151 @@ function rulesFor(team: Creature[], enemy: Encounter) {
     const heal = (j, h) => {
       if (x.hp[j] && !is(s, j, 24)) x.hp[j] = Math.min(team[j].v[0], x.hp[j] + h);
     };
+    const selfish = has(36);
     if (c >= 0) {
-      if (has(20) && s.last !== i) {
+      if (has(37)) x.memory = (s.memory & ~(7 << (i * 3))) | ((a + 1) << (i * 3));
+      if (a === 5) {
+        x.power--;
+        x.dispel |= mask;
+      }
+      if (a === 1 && has(43) && (N === 1 || !selfish)) x.taunt = i;
+      if (has(20) && (N === 1 ? a === 1 : s.last !== i)) {
         x.burn[i] = 0;
         x.virus[i] = 0;
       }
-      x.tired[i] = has(23) ? 2 : has(16) && s.last !== i ? 0 : 1;
-      if (a === 0 && !(has(8) && !s.turn)) x.power = Math.min(2, s.power + 1);
+      x.tired[i] = N === 1 ? +(a === 2 && has(23)) : has(23) ? 2 : has(16) && s.last !== i ? 0 : 1;
+      if (a === 0 && !(has(8) && !s.turn))
+        x.power = Math.min(2, s.power + (N === 1 && has(21) && s.hp[i] < p.v[0] / 2 ? 2 : 1));
       if (a === 1) {
+        if (N === 1 && has(19)) heal(i, 4);
         x.cd = has(17) ? 1 : 2;
-        if (has(19))
+        if (has(19) && !selfish)
           team.forEach((_, j) => {
             if (j !== i) heal(j, 16);
           });
       }
-      if (a === 2) x.power = 0;
+      if (a === 2) x.power = N === 1 && has(16) ? 1 : 0;
       if (a === 3) x.used |= mask;
-      if (spec === 3) {
-        const j = s.hp.indexOf(0);
-        if (j >= 0) {
-          x.hp[j] = Math.ceil(team[j].v[0] * 0.3);
-          x.tired[j] = x.ice[j] = x.burn[j] = x.virus[j] = x.mute[j] = 0;
-          x.mark &= ~(1 << j);
-        }
-      }
-      if (spec === 6) x.tired.fill(0);
       if (spec === 1)
         team.forEach((ally, j) => {
-          if (!s.hp[j]) return;
+          if (!s.hp[j] || (selfish && j !== i)) return;
           heal(j, Math.ceil(ally.v[0] * 0.3));
           x.burn[j] = 0;
         });
     }
+    const physical = [0, 1, 5, 8, 12, 13].includes(k),
+      magical = [2, 3, 4].includes(k);
+    const block = spec === 2 || (a === 1 && (physical || (magical && (has(6) || skill(p) === 1))));
+    const counter = a === 1 && block && has(41);
     const factor =
       a === 0
         ? 1
         : a === 2
           ? 2.5
-          : a !== 3
-            ? 0
-            : [1.6, 0, 0.8, 0, 3 - (2 * s.hp[i]) / p.v[0], 0.8, 1, 0.7][spec];
-    const penalty = k === 6 && !has(12) && spec !== 0 && spec !== 7 ? 0.2 : 1;
+          : a === 3
+            ? [1.6, 0, 0.8][spec]
+            : a === 5
+              ? 0.7
+              : counter
+                ? 0.75
+                : 0;
+    // Снятие Пелены определяется уже потраченными приёмами поддержки.
+    const fractured = enemy.veil && (s.used & support) !== 0;
+    const veil = fractured ? 1.2 : enemy.veil && !has(12) && spec !== 0 ? 0.55 : 1;
+    const penalty = k === 6 && !has(12) && spec !== 0 ? 0.2 : 1;
     const damage = Math.round(
       (p.v[1] + enemy.bonus) *
         factor *
+        (N === 1 && has(43) && s.taunt === i ? 1.4 : 1) *
+        (has(39) && (N === 1 ? s.hp[i] < p.v[0] / 2 : s.revenge) ? 1.4 : 1) *
         penalty *
+        veil *
+        (enemy.frost && skill(p) !== 1 && !has(1) ? 0.48 : 1) *
         (has(30) && s.hp[i] < p.v[0] * 0.5 ? 0.6 : 1) *
         (has(29) && s.turn === 0 ? 1.35 : 1) *
         (has(13) && s.hp[i] < 0.3 * p.v[0] ? 2 : 1) *
         (has(14) && s.foe < 0.35 * enemy.hp ? 1.5 : 1) *
         (enemy.boss && has(enemy.q) ? 1.15 : 1),
     );
-    const hit = Math.min(s.foe, damage + (s.poison ? 8 : 0));
+    const hit = Math.min(s.foe, damage + (s.poison ? 2 : 0));
     x.foe -= hit;
     if (damage && has(3)) x.poison = Math.max(2, x.poison);
-    if (spec === 5) x.poison = 4;
-    if (has(11)) heal(i, Math.floor(hit * 0.2));
+
+    if (damage && has(11)) heal(i, Math.floor(Math.min(damage, hit) * 0.2));
     const firstHp = x.hp.slice();
-    function hurt(j: number, v: number) {
+    function hurt(j: number, v: number, direct = false) {
       if (v <= 0 || !x.hp[j]) return 0;
-      const b = 1 << j,
-        start = x.hp[j];
+      const b = 1 << j;
       if (s.mark & b) {
         v *= 2;
         x.mark &= ~b;
       }
-      x.hp[j] = Math.max(0, start - v);
+      // Переносится уже рассчитанный урон, без повторного деления или цепочки спасений.
+      if (direct && k !== 12 && N > 1) {
+        if (is(s, j, 44)) {
+          let ally = -1;
+          for (let l = 0; l < N; l++) if (l !== j && x.hp[l] > (x.hp[ally] || 0)) ally = l;
+          if (ally >= 0) {
+            hurt(ally, Math.floor(v / 2));
+            v = Math.ceil(v / 2);
+          }
+        }
+        if (v >= x.hp[j] && !(is(s, j, 10) && !(s.ghost & b))) {
+          const guard = team.findIndex(
+            (_, l) =>
+              l !== j && x.hp[l] && is(s, l, 42) && !is(s, l, 36) && !(x.sacrifice & (1 << l)),
+          );
+          if (guard >= 0) {
+            x.sacrifice |= 1 << guard;
+            return hurt(guard, v);
+          }
+        }
+      }
+      if (N === 1 && direct) {
+        if (v >= 8 && is(s, j, 42) && !x.sacrifice) {
+          v = Math.ceil(v / 2);
+          x.sacrifice = 1;
+        }
+        if (x.power && is(s, j, 44)) {
+          v = Math.max(0, v - 3);
+          x.power--;
+        }
+      }
+      const before = x.hp[j];
+      x.hp[j] = Math.max(0, before - v);
       if (!x.hp[j] && is(s, j, 10) && !(s.ghost & b)) {
         x.hp[j] = 1;
         x.ghost |= b;
       }
-      if (!x.hp[j] && is(s, j, 21)) team.forEach((_, l) => heal(l, 26));
-      return start - x.hp[j];
+      if (!x.hp[j] && is(s, j, 21) && !is(s, j, 36)) team.forEach((_, l) => heal(l, 26));
+      return before - x.hp[j];
     }
-    const physical = [0, 1, 5, 8, 12, 13].includes(k),
-      magical = [2, 3, 4].includes(k);
-    const block = spec === 2 || (a === 1 && (physical || (magical && has(6))));
+    const target =
+      a !== 5 &&
+      s.taunt >= 0 &&
+      s.hp[s.taunt] &&
+      ![6, 7, 12, 15].includes(k) &&
+      !block &&
+      is(s, s.taunt, 43)
+        ? s.taunt
+        : i;
     const immune =
-      (k === 2 && has(0)) ||
-      (k === 3 && has(1)) ||
-      (k === 4 && has(2)) ||
-      (k === 10 && has(18)) ||
-      (k === 7 && has(15));
+      (k === 2 && is(s, target, 0)) ||
+      (k === 3 && is(s, target, 1)) ||
+      (k === 4 && is(s, target, 2)) ||
+      (k === 10 && is(s, target, 18)) ||
+      (k === 7 && is(s, target, 15));
     if (x.foe > 0) {
-      if (spec !== 7) {
+      if (a !== 5) {
         if (k === 15) x.foe = Math.min(enemy.hp, x.foe + restHP(enemy.hp));
         for (let j = 0; j < N; j++) {
-          if (!x.hp[j] || spec === 2 || ((j !== i || block || immune) && !(k === 12 && j !== i)))
-            continue;
+          if (!x.hp[j] || (spec === 2 && !selfish)) continue;
+          if (k === 12 ? j === i && block : j !== target || block || immune) continue;
           const unit = team[j],
             bit = 1 << j;
           let amount = base(s.turn);
           if (physical) {
-            amount = Math.max(
-              1,
-              amount - (k === 13 ? 0 : unit.v[3]) - Math.max(0, unit.v[2] - 12 - enemy.q),
-            );
+            amount = Math.max(1, amount - (k === 13 ? 0 : unit.v[3]) - Math.max(0, unit.v[2] - 6));
             if (is(s, j, 7)) amount = Math.ceil(amount * 1.2);
             if (is(s, j, 9) && !(s.skin & bit)) {
               amount = Math.ceil(amount * 0.3);
@@ -365,38 +432,57 @@ function rulesFor(team: Creature[], enemy: Encounter) {
           if (k === 2 && is(s, j, 22)) amount *= 2;
           if (k === 7) amount = Math.ceil(damage / 2);
           if (k === 8 && x.hp[j] < unit.v[0] * 0.3) amount = x.hp[j];
-          const lost = hurt(j, amount);
+          const lost = hurt(j, amount, true);
           if (k === 5) x.foe = Math.min(enemy.hp, x.foe + lost);
           if (!x.hp[j]) continue;
           if (k === 2) x.burn[j] = 3;
           if (k === 3) x.ice[j] = is(s, j, 31) ? 3 : 2;
           if (k === 4) x.virus[j] = 3;
           if (k === 9) x.curse = true;
-          if (k === 10) x.chain = true;
+          if (k === 10) {
+            x.chain = true;
+            x.last = j;
+          }
           if (k === 11) x.mark |= bit;
           if (k === 14) x.mute[j] = is(s, j, 32) ? 4 : 2;
         }
       }
       for (let j = 0; j < N; j++) {
-        if (j === i && has(20) && s.last !== i && c >= 0) continue;
+        if (j === i && has(20) && (N === 1 ? a === 1 : s.last !== i) && c >= 0) continue;
         hurt(
           j,
           Math.ceil(
-            ((s.burn[j] && spec !== 1 ? 6 : 0) + (s.virus[j] === 1 ? 32 : 0)) * (is(s, j, 25) ? 1.3 : 1),
+            ((s.burn[j] && (spec !== 1 || (selfish && i !== j)) ? 2 : 0) +
+              (s.virus[j] === 1 ? 8 : 0)) *
+              (is(s, j, 25) ? 1.3 : 1),
           ),
         );
       }
     }
-    return { cancelled: spec === 7, next: x, hit, firstHp, block, immune, fee };
+    if (x.foe > 0 && x.turn < enemy.pattern.length) {
+      // Ядовитый туман срабатывает на границе ходов до регенерации.
+      if (enemy.miasma) for (let j = 0; j < N; j++) if (!is(s, j, 2)) hurt(j, 3);
+      const fallen = x.hp.some((h, j) => !h && s.hp[j] > 0);
+      if (fallen) x.revenge = true;
+      for (let j = 0; j < N; j++)
+        if (x.hp[j]) {
+          if (
+            (N === 1 ? s.hp[j] >= team[j].v[0] / 2 && x.hp[j] < team[j].v[0] / 2 : fallen) &&
+            is(s, j, 35)
+          )
+            x.panic |= 1 << j;
+          if (is(s, j, 40)) heal(j, Math.ceil(team[j].v[0] * 0.05));
+        }
+    }
+    return { target, counter, cancelled: a === 5, next: x, hit, firstHp, block, immune, fee };
   }
   // Лексикографический приоритет: победа, выжившие, HP, более ранний финиш.
   function value(s: Fight) {
     if (s.foe || !s.hp.some(Boolean)) return 0;
     return WIN + s.hp.filter(Boolean).length * 20000 + sum(s.hp) * 10 + 9 - s.turn;
   }
-  function solve(s: Fight): number {
-    if (over(s)) return value(s);
-    const key = [
+  function keyOf(s: Fight) {
+    return [
       s.turn,
       s.foe,
       s.power,
@@ -409,6 +495,12 @@ function rulesFor(team: Creature[], enemy: Encounter) {
       s.skin,
       s.ghost,
       s.poison,
+      s.memory,
+      s.panic,
+      +s.revenge,
+      s.sacrifice,
+      s.taunt,
+      s.dispel,
       ...s.hp,
       ...s.tired,
       ...s.ice,
@@ -416,6 +508,30 @@ function rulesFor(team: Creature[], enemy: Encounter) {
       ...s.virus,
       ...s.mute,
     ].join(',');
+  }
+  // Отключаем по одному активному эффекту на один ход, сохраняя исходные
+  // характеристики. Сравнение не меняет живой бой.
+  function geneImpact(s: Fight, c: number) {
+    const real = c === RETREAT ? null : step(s, c).next;
+    const changes: string[] = [];
+    const legal = moves(s).join();
+    flags.forEach((row, i) =>
+      row.forEach((enabled, j) => {
+        if (!enabled || s.mute[i]) return;
+        row[j] = false;
+        try {
+          if (moves(s).join() !== legal || (real && keyOf(real) !== keyOf(step(s, c).next)))
+            changes.push(names[team[i].n] + ' · ' + features[j] + ' — ' + effects[j]);
+        } finally {
+          row[j] = true;
+        }
+      }),
+    );
+    return changes;
+  }
+  function solve(s: Fight): number {
+    if (over(s)) return value(s);
+    const key = keyOf(s);
     if (cache.has(key)) return cache.get(key);
     let best = 0;
     for (const code of moves(s)) best = Math.max(best, solve(step(s, code).next));
@@ -441,5 +557,20 @@ function rulesFor(team: Creature[], enemy: Encounter) {
     }
     return { route, v: value(s) };
   }
-  return { fresh, moves, reason, step, over, solve, path, actor, base, value };
+  const canRetreat = (s: Fight) => !s.chain && (!enemy.binding || s.foe <= enemy.hp * 0.6);
+  return {
+    canRetreat,
+    keyOf,
+    geneImpact,
+    fresh,
+    moves,
+    reason,
+    step,
+    over,
+    solve,
+    path,
+    actor,
+    base,
+    value,
+  };
 }

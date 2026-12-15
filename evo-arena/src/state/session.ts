@@ -1,79 +1,75 @@
 let db: any,
   chapter = 0,
   view = 'home',
-  practice = false,
   session: any = null,
   model: ReturnType<typeof rulesFor>,
-  tier = 0,
+  unit = 0,
+  busy = false,
   parents: number[] = [],
   scheme = 0,
-  seal = false,
-  goal = 0,
-  busy = false;
-function player(): Creature {
-  return db.list.find((x) => x.uid === db.hero) || db.list[0];
-}
-function findPet(i: number): Creature {
-  return [...db.list, ...(db.brood?.children || []), ...db.reserve].find((x) => x.uid === i);
-}
-const inTier = (t) => db.list.filter((x) => rank(x.n) === t);
+  stage = 0,
+  filterRole = -1,
+  replaceSlot = -1;
+const findPet = (uid: number): Creature => db.list.find((p) => p.uid === uid);
+const party = (): Creature[] => db.squad.map(findPet).filter(Boolean);
+const ready = (): Creature[] => db.list.filter((p) => !p.wounded);
+const room = (): Fight => session.s;
+const limit = 24;
 function freshDB() {
   db = {
     serial: 1,
-    classStats: true,
-    duskRules: true,
-    tierRules: true,
     list: [],
-    hero: 1,
-    open: 0,
-    chapter: 0,
-    ash: 0,
-    seals: [0, 0],
-    reserve: [],
-    marks: ['', '', '', ''],
-    records: [0, 0, 0, 0],
-    lessons: {},
-    attempts: [],
+    squad: [],
+    round: 0,
+    resolve: 3,
     history: [],
     journal: [],
-    squad: [],
-    intro: true,
+    pending: [],
     trip: null,
-    brood: null,
-    forecasts: {},
-    line: {},
+    ended: '',
+    intro: true,
+    report: false,
   };
-  db.list = kinds[0].map(recruit);
-  db.squad = db.list.map((p) => p.uid);
+  chapter = 0;
+  session = null;
+  view = 'home';
+  parents = [];
+  scheme = stage = 0;
+  filterRole = replaceSlot = -1;
+  // Три линии с четырьмя основателями. Каждый старт даёт разные пары
+  // для получения устойчивости, перехвата и сильных атак.
+  const pools = [
+    [9, 43, 41, 0],
+    [0, 3, 14, 12],
+    [19, 40, 45, 1],
+  ];
+  for (const [i, role] of [2, 0, 1].entries()) {
+    const pool = pools[i].slice();
+    for (let j = 0; j < 4; j++) {
+      const p = founder(role, pool.splice(rnd(pool.length), 1)[0], j === 0);
+      if (!j) db.squad.push(p.uid);
+      db.list.push(p);
+    }
+  }
 }
-
-function recruit(n: number) {
-  const dna = emptyDNA();
-  dna[[9, 0, 19][n]] = 2;
-  const role = [2, 0, 1][n];
-  return creature(n, profile(role, 0), dna, undefined, role);
-}
-function muster() {
-  if (!db.list.length && !db.brood) db.list.push(recruit(0));
-  db.squad = db.squad.filter((i) => db.list.some((x) => x.uid === i));
-  if (!db.squad.length && db.list.length) db.squad.push(db.list[0].uid);
-  db.hero = db.squad[0];
-}
-function party(): Creature[] {
-  return db.squad.map(findPet);
-}
-function oath() {
-  if (!db.intro) return;
-  db.intro = false;
-
-  db.squad = db.list.slice(0, 3).map((p) => p.uid);
+function selectMember(uid: number) {
+  const p = findPet(uid);
+  if (!p || p.wounded || db.ended) return;
+  const at = db.squad.indexOf(uid);
+  if (at >= 0) db.squad.splice(at, 1);
+  else if (db.squad.length < 3) db.squad.push(uid);
+  else if (replaceSlot >= 0) db.squad[replaceSlot] = uid;
+  else
+    return popup(
+      `<h2>Кого заменит ${identity(p)}?</h2><div class="squadRow">${party()
+        .map((a, i) =>
+          btn(
+            'replace:' + uid + ':' + i,
+            pet(a.n) + '<div>' + identity(a) + '<br>' + classLabel(a) + stats(a) + '</div>',
+          ),
+        )
+        .join('')}</div>`,
+    );
+  replaceSlot = -1;
   render();
-}
-let unit = 0,
-  planning = -1,
-  draft = 0,
-  site = 0,
-  stage = 0;
-function room(): Fight {
-  return session.s;
 }

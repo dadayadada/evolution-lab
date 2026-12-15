@@ -1,9 +1,19 @@
+function generationLabel(n: number) {
+  return n ? 'Поколение ' + n : 'Основатель';
+}
+function identity(p) {
+  return names[p.n];
+}
+function ancestorName(uid: number) {
+  const parent =
+    findPet(uid) ?? db.journal.flatMap((entry) => entry.pair).find((p) => p.uid === uid);
+  return parent ? identity(parent) : 'Неизвестный предок';
+}
 function traitsOf(p) {
   return (
-    features
-      .map((_, j) => (active(p, j) ? badge(j) : p.tested && p.dna[j] ? badge(j, true) : ''))
-      .filter(Boolean)
-      .join(' ') || '—'
+    activeList(p)
+      .map((j) => badge(j))
+      .join(' ') || 'Нет проявленных признаков'
   );
 }
 function stats(p) {
@@ -13,216 +23,139 @@ function stats(p) {
     '</div>'
   );
 }
-function card(p, controls) {
-  const line = p.origin?.mask
-    ?.map(
-      (k, j) =>
-        '<span class="source' +
-        k +
-        '">' +
-        icon(statIcons[j]) +
-        (k ? 'Б' : 'А') +
-        ' ' +
-        (p.g[j] - p.origin.raw[j] > 0 ? '+' : '') +
-        (p.g[j] - p.origin.raw[j] || '') +
-        '</span>',
-    )
-    .join('');
-  return `<article class="card t${rank(p.n)}"><small>${gift(p.n)}${rank(p.n) < minimumTier(skill(p)) ? ' · Ветеран' : ''}　·　Поколение ${p.gen}</small>${pet(p.n)}<h3>${names[p.n]}</h3>${classLabel(p, true)}${stats(p)}${db.brood && line ? '<div class="dnaRow">' + line + '</div>' : ''}<p>${traitsOf(p)}</p>${p.known[chapter] != null ? msg('Проба · ' + result(p.known[chapter])) : ''}${db.brood ? candidateGenes(p) : ''}${controls}${btn('inspect:' + p.uid, 'Гены и родословная', 'small')}</article>`;
-}
-function inspectPet(i) {
-  const p = findPet(i);
-  if (!p) return;
-  const live = db.list.includes(p);
-  popup(`<small>${gift(p.n)} · Запись ${p.uid} · Поколение ${p.gen}</small><h2>${names[p.n]}</h2>${classLabel(p, true)} · ${classes[skill(p)][2]}${stats(p)}
- <p>Пробный бой — соло против копии босса с 72% HP и 64% атаки. Базовые гены · ${p.g.join(' / ')}. Скорость сверх скорости врага и броня снижают входящий урон.</p>
- <p>Родословная · ${p.family.map((a, j) => ['родители', 'второе колено', 'третье колено'][j] + ' ' + (a.join(', ') || '—')).join(' / ') || 'новая линия'}</p>
- ${btn('test:' + i, p.tested ? 'Копии раскрыты' : 'Анализ крови · 2 пепла', '', p.tested || db.ash < 2)}
- ${btn('fight:' + i, 'Пробный бой · 1 пепел', '', p.known[chapter] != null || db.ash < 1)}
- ${p.known[chapter] != null ? msg(realms[chapter] + ' · ' + result(p.known[chapter])) : ''}
- ${table(
-   ['Признак', 'Действие', 'Наследование', 'Копии'],
-   features.map((f, j) => [
-     badge(j),
-     effects[j],
-     dominant(j) ? 'Доминантное' : 'Рецессивное',
-     p.tested ? ['AA', 'Aa', 'aa'][p.dna[j]] : active(p, j) ? 'Активен' : 'Не проявлен',
-   ]),
- )}
- <p>Активный вариант обозначен a. Доминантному достаточно одной копии, рецессивному нужны две. Действуют первые три положительных признака и все недостатки. ◇ — скрытая или подавленная копия.</p>
- ${live && !db.brood ? btn('skin:' + i, 'Сменить облик · 2 пепла', '', db.ash < 2) + btn('release:' + i, 'Освободить', '', db.list.length < 2) : ''}`);
-}
-function bloodline(role: number) {
-  const group = [...db.list, ...db.reserve].filter((p) => skill(p) === role);
-  return {
-    count: group.length,
-
-    carriers: features.map((_, j) => group.filter((p) => p.dna[j] > 0).length),
-  };
-}
-function populationBook() {
-  const groups = classes
-    .map((c, i) => {
-      const members = db.list.filter((p) => skill(p) === i),
-        stock = bloodline(i);
-      if (!stock.count) return '';
-      return `<details open><summary>${classLabel({ skill: i })} · ${stock.count} в роду</summary>
- ${members.length < 2 ? msg('Нет пары в коллекции. Проверь резерв или найди бойца этого класса в походе.') : ''}
- ${table(
-   ['Боец', 'Поколение', 'Родители', 'Проявленные и изученные гены'],
-   [...members, ...db.reserve.filter((p) => skill(p) === i)]
-     .sort((a, b) => a.gen - b.gen)
-     .map((p) => [
-       names[p.n] + ' №' + p.uid + (db.reserve.includes(p) ? ' · резерв' : ''),
-       p.gen,
-       p.family[0]?.join(' × ') || 'Основатель',
-
-       traitsOf(p),
-     ]),
- )}</details>`;
-    })
-    .join('');
-  popup(
-    '<h2>Родословная ковена</h2><p>◇ — изученная скрытая копия. Сохрани носителя, если хочешь передать её дальше.</p>' +
-      groups,
-  );
-}
-function steps(now: number) {
-  const titles = ['Первый родитель', 'Пара', 'Наследование', 'Риски', 'Потомок'];
-  const items = titles.map((title, i) => {
-    const done = i < now;
-    const current = i === now;
-    const enabled = now < 4 && (done || (now === 2 && i === 3));
-    const label = `<b>${done ? '✓' : i + 1}</b>${title}`;
-    const style = done ? 'done' : current ? 'now' : '';
-    if (enabled)
-      return `<button type="button" class="${style}" data-do="covenStep:${i}">${label}</button>`;
-    return `<span class="${style}" ${current ? 'aria-current="step"' : ''}>${label}</span>`;
-  });
-  return '<div class="lineage">' + items.join('') + '</div>';
-}
-function navigateCovenStep(index: number) {
-  if (view !== 'coven' || db.brood) return;
-  if (index === 0 || index === 1) {
-    if (index === 1 && parents.length < 2) return;
-    // Меняем только выбор. Оба бойца остаются в коллекции до подтверждения.
-    parents = parents.slice(0, index);
-    seal = false;
-    stage = 0;
-  } else if ((index === 2 || index === 3) && validPair(parents.map(findPet))) {
-    stage = index - 1;
-  } else return;
-  render();
-  window.scrollTo(0, 0);
-}
-function riskPanel(pair) {
-  const kin = relation(pair[0], pair[1]),
-    risk = kinRisk(kin);
-  const shared = defectGenes.filter((j) => pair.every((p) => p.dna[j] && (p.tested || active(p, j))));
-  const retiring = pair;
-  const atRisk = features.filter(
-    (_, j) =>
-      !flaw(j) &&
-      retiring.some((p) => p.dna[j] && (active(p, j) || p.tested)) &&
-      ![...db.list, ...db.reserve].some(
-        (p) =>
-          skill(p) === skill(pair[0]) && !retiring.includes(p) && p.dna[j] && (active(p, j) || p.tested),
-      ),
-  );
-  const left = db.list.filter((p) => skill(p) === skill(pair[0]) && !retiring.includes(p)).length;
-  return `<section><h2>Проверь, что останется в роду</h2><div class="cards">
- <article><h3>Индекс родства · ${Math.round(100 * kin)}%</h3>Риск дополнительного дефекта у потомка · <b>${risk}%</b>${risk >= 50 ? '<p class="bad">Возможны сразу два дефекта.</p>' : ''}</article>
- <article><h3>Общие недостатки</h3>${shared.map((j) => badge(j)).join(' ') || 'Среди изученных нет совпадений'}<p>${pair.every((p) => p.tested) ? 'Оба генома изучены.' : 'Скрытые гены можно проверить в карточке родителя.'}</p>Если оба скрыто несут один дефект, у потомка 25% риска до мутаций.</article>
- <article><h3>Двое → один</h3>Навсегда исчезнут из коллекции · ${retiring.map((p) => names[p.n] + ' №' + p.uid).join(', ')}. Останется один потомок без повторного выбора.${atRisk.length ? '<p>Последние известные носители · ' + atRisk.join(', ') + '</p>' : ''}${!left ? '<p class="bad">Потомку понадобится новый партнёр из резерва или похода.</p>' : ''}</article></div>
- <div class="line">${btn('stage:1', '← К генам')}${btn('clearPair', 'Сменить пару')}${btn('breed', 'Скрестить →', 'gold')}</div></section>`;
-}
-function coven() {
-  if (db.brood) return offspringView();
-  const pair = parents.map(findPet),
-    ok = validPair(pair),
-    can =
-      ok &&
-      rank(pair[0].n) >= minimumTier(skill(pair[0])) &&
-      rank(pair[0].n) === rank(pair[1].n) &&
-      db.seals[rank(pair[0].n)] > 0;
-  if (!can) seal = false;
-  if (!ok) stage = 0;
-  else if (!stage) stage = 1;
-  const step = ok ? stage + 1 : parents.length;
-  const header = `<div class="line"><h1>Ковен</h1>${btn('population', 'Родословная')}${btn('journal', 'Журнал')}${btn('classes', 'Классы')}${regionSelect()}</div>${steps(step)}`;
-  if (!pair.length) return header + '<h2>Выбери первого родителя</h2>' + collection(true);
-  const chosen = pair
-    .map(
-      (p, j) =>
-        `<div>${pet(p.n)}<div><b>${j ? 'Б' : 'А'} · ${names[p.n]} №${p.uid}</b> ${stats(p)}${traitsOf(p)}</div>${btn('inspect:' + p.uid, 'Гены')}${btn('parent:' + p.uid, '×')}</div>`,
-    )
-    .join('<strong>×</strong>');
+function hiddenList(p) {
   return (
-    header +
-    `<div class="parents">${chosen}</div>` +
-    (!ok
-      ? collection(true)
-      : stage === 1
-        ? '<section><h2>Какие гены передать потомку?</h2>' + pairPanel(pair, can) + '</section>'
-        : riskPanel(pair))
+    features
+      .map((_, j) => (!active(p, j) && p.dna[j] ? badge(j, true) : ''))
+      .filter(Boolean)
+      .join(' ') || '—'
   );
 }
-function pairPanel(pair, can) {
-  const mask = maskFor(scheme);
-  return `<div class="line"><label>Цель ${pick('goal', ['Победа', ...features.map((f, i) => (flaw(i) ? 'Избежать · ' + f : 'Сохранить · ' + f))], goal)}</label>${btn('swap', 'А ⇄ Б')} ${icon('seal')} I → II · ${db.seals[0]}　II → III · ${db.seals[1]} ${btn('seal', seal ? '✓ Печать' : 'Использовать', seal ? 'on' : '', !can)}</div>
- <div class="wizard">${schemes.map((v, i) => btn('scheme:' + i, v, scheme === i ? 'on' : '')).join('')}</div>
- <div class="genes">${mask.map((k, j) => `<div class="source${k}">${icon(statIcons[j])} ${traits[j]}<h2>${k ? 'Б' : 'А'} → ${pair[k].g[j]}</h2></div>`).join('')}</div>
- <p>Потомок · ${classLabel(pair[0], true)}. Схема задаёт источник каждого гена. При смене тира значения масштабируются.</p>
- <p>Тир потомства　${odds(pair, seal)
-   .map((w, j) => ranks[j] + ' · ' + w + '%')
-   .join('　')}</p>
- <details><summary>Как передаются особенности?</summary>Одна случайная копия от каждого родителя. Одна из четырёх характеристик может измениться от −15% до +30%. Шанс мутации каждого парного гена — 3%. Гадание моделирует 60 проб для потомка.</details>
- ${db.forecasts[forecastKey()] ? msg(db.forecasts[forecastKey()]) : ''}
- ${btn('forecast', icon('ash') + ' 3 · Гадание', '', db.ash < 3 || !!db.forecasts[forecastKey()])}${btn('stage:2', 'Проверить риски →', 'gold')}`;
-}
-function collection(lab) {
-  if (lab && parents.length) {
-    const first = findPet(parents[0]);
-    const matches = partners(first);
-    return `<h2>${classLabel(first)} · подходят из всех тиров · ${matches.length}</h2><div class="cards">${matches.map((p) => card(p, btn('parent:' + p.uid, parents.includes(p.uid) ? 'Убрать из пары' : 'В пару', parents.includes(p.uid) ? 'on' : '', parents.length === 2 && !parents.includes(p.uid)))).join('')}</div>`;
-  }
-
-  return `<div class="line"><div>${ranks.map((r, i) => btn('tier:' + i, 'Тир ' + r + ' · ' + inTier(i).length + '/10', tier === i ? 'on' : '')).join('')}</div>${btn('catalog', 'Все виды тира')}${db.reserve.length ? btn('reserve', 'Резерв · ' + db.reserve.length, 'gold') : ''}</div>
- ${lab && !db.list.some((p) => partners(p).length) ? msg('Пока нет пары. Принеси из похода ещё одного бойца уже известного класса.') : ''}
- <div class="cards">${
-   inTier(tier)
-     .map((p) =>
-       card(
-         p,
-         lab
-           ? btn(
-               'parent:' + p.uid,
-               partners(p).length ? 'В пару · подходит ' + partners(p).length : 'Нет пары',
-               parents.includes(p.uid) ? 'on' : '',
-               !partners(p).length,
-             )
-           : btn(
-               'hero:' + p.uid,
-               db.squad.includes(p.uid) ? 'Убрать из отряда' : 'В отряд',
-               db.squad.includes(p.uid) ? 'on' : '',
-             ),
-       ),
-     )
-     .join('') || msg('Пока нет существ этого тира.')
+function roster(mode) {
+  const rows = db.list
+    .filter((p) => filterRole < 0 || skill(p) === filterRole)
+    .slice()
+    .sort(
+      (a, b) =>
+        Number(db.pending.includes(b.uid)) - Number(db.pending.includes(a.uid)) ||
+        a.skill - b.skill ||
+        b.gen - a.gen,
+    );
+  return `<div class="line"><h2>Популяция · ${db.list.length}/24</h2><div>${['Все', 'Лучники', 'Маги', 'Воины'].map((s, i) => btn('filter:' + (i - 1), s, filterRole === i - 1 ? 'on' : '')).join('')}${btn('codex', 'Гены')}</div></div>
+ <div class="stock">${
+   rows
+     .map((p) => {
+       const selected = db.squad.includes(p.uid),
+         chosen = parents.includes(p.uid);
+       const selectable = mode === 'team' || mode === 'pair';
+       const picked = mode === 'team' ? selected : chosen;
+       const blocked =
+         p.wounded ||
+         (mode === 'pair' &&
+           (ready().length <= 3 ||
+             (!chosen && parents.length && skill(p) !== skill(findPet(parents[0])))));
+       const marker = p.wounded
+         ? 'РАНЕН'
+         : db.pending.includes(p.uid)
+           ? 'НОВЫЙ'
+           : chosen
+             ? '✓ РОДИТЕЛЬ'
+             : blocked && mode === 'pair'
+               ? 'НЕДОСТУПЕН'
+               : selected
+                 ? 'ВЫБРАН'
+                 : '';
+       const action = mode === 'team' ? 'hero' : 'parent';
+       return `<article class="stockCard ${picked ? 'picked' : ''} ${selectable ? (blocked ? 'unavailable' : 'selectable') : ''}">
+ ${selectable ? `<button class="pickCard" data-do="${action}:${p.uid}" aria-pressed="${picked}" aria-label="${picked ? 'Снять выбор' : 'Выбрать'} · ${identity(p)}, ${classes[skill(p)][0]}" ${blocked ? 'disabled' : ''}></button>` : ''}
+ <small>Преимущества · ${activeList(p).filter((j) => !flaw(j)).length}/${potential(p.gen)}　${marker}</small>
+ <div class="stockHead">${pet(p.n)}<div><b>${identity(p)}</b><br>${classLabel(p, true)}${stats(p)}</div></div>
+ <div class="badges">${traitsOf(p)}</div>
+ <div class="rowActions">${btn('inspect:' + p.uid, 'Геном')}${mode === 'drop' ? btn('dismiss:' + p.uid, 'Отпустить', 'withdraw') : ''}</div></article>`;
+     })
+     .join('') || msg('Для этого класса пока нет бойцов.')
  }</div>`;
 }
-function reserveView() {
-  if (!db.reserve.length) return closePop();
-  const p = db.reserve[0],
-    t = rank(p.n);
-  popup(
-    '<h2>Резерв · ' +
-      db.reserve.length +
-      '</h2>' +
-      card(
-        p,
-        btn('claim', 'Забрать', 'gold', inTier(t).length >= 10) + btn('dust', 'Обменять на пепел'),
+function inspectPet(uid) {
+  const p = findPet(uid);
+  if (!p) return;
+  popup(`<h2>${identity(p)} · ${generationLabel(p.gen)}</h2>${classLabel(p, true)} · ${classes[skill(p)][2]}${stats(p)}
+ <p>${p.wounded ? 'Ранен. Пропустит следующий бой и пока недоступен для селекции.' : ''} Родители · ${p.family[0]?.map(ancestorName).join(' и ') || 'основатель'}.</p>
+ ${abilityRows(p)}<h3>Скрытые или подавленные признаки</h3>${hiddenList(p)}
+ <p>Проявляется до ${potential(p.gen)} преимуществ в порядке генома. Ограничения на недостатки нет.</p>
+ ${table(
+   ['Признак', 'Копии', 'Нужно', 'Эффект'],
+   features.flatMap((f, j) =>
+     p.dna[j] ? [[f, p.dna[j] + '/2', dominant(j) ? 1 : 2, effects[j]]] : [],
+   ),
+ )}
+ <p>Предки · ${
+   p.family
+     .map((a) => a.map(ancestorName).join(', '))
+     .filter(Boolean)
+     .join(' ← ') || 'нет'
+ }</p>`);
+}
+function coven() {
+  const pair = parents.map(findPet);
+  const header = `<div class="line"><h1>Ковен</h1><div>${btn('journal', 'Журнал отбора')}${btn('home', 'В крепость')}</div></div>
+ <div class="stepsNew">${['Родители', 'Наследование', 'Риски'].map((n, i) => btn('stage:' + i, i + 1 + ' · ' + n, i === stage ? 'on' : '', i > stage)).join('')}</div>`;
+  if (!stage)
+    return (
+      header +
+      msg(
+        ready().length <= 3
+          ? 'В резерве должно остаться три здоровых бойца. Возобновить селекцию можно после пополнения.'
+          : pair.length
+            ? 'Выбери второго родителя того же класса. Затемнённые карточки недоступны.'
+            : 'Нажми на карточки двух здоровых бойцов одного класса. Два родителя навсегда уступят место одному потомку.',
       ) +
-      '<p>Если мест нет, освободи существо нужного тира в его карточке.</p>',
+      roster('pair')
+    );
+  const [a, b] = pair,
+    gen = 1 + Math.max(a.gen, b.gen),
+    kin = relation(a, b);
+  const banner = `<div class="pairPortraits">${pair.map((p, j) => `<div>${pet(p.n)}<div><b>${j ? 'Б' : 'А'} · ${identity(p)} · ${generationLabel(p.gen)}</b>${stats(p)}${traitsOf(p)}<br>${btn('inspect:' + p.uid, 'Геном', 'small')}</div></div>`).join('')}<div><div><h2>${generationLabel(gen)} · ${classes[skill(a)][0]}</h2>До ${potential(gen)} преимуществ</div></div></div>`;
+  if (stage === 1) {
+    const mask = maskFor(scheme);
+    return (
+      header +
+      banner +
+      `<section><div class="line"><h2>Числовые гены</h2>${btn('swap', 'Поменять А и Б')}</div>
+ ${schemes.map((v, i) => btn('scheme:' + i, v, scheme === i ? 'on' : '')).join('')}
+ <div class="genes">${mask.map((k, j) => `<div class="source${k}">${icon(statIcons[j])} ${traits[j]}<h2>${k ? 'Б' : 'А'} → ${pair[k].g[j]}</h2></div>`).join('')}</div>
+ <p>Одна характеристика может измениться от −15% до +30%. Схема влияет только на четыре числа.</p>
+ <h2>Парные признаки</h2><p>Потомок получает по случайной копии от каждого. Шанс мутации каждого признака — 3%. Доминантному нужна одна копия, рецессивному две.</p>
+ ${table(
+   ['Признак', 'А', 'Б', 'Нужно', 'В бою'],
+   features.flatMap((_, j) =>
+     a.dna[j] || b.dna[j]
+       ? [[badge(j), a.dna[j] + '/2', b.dna[j] + '/2', dominant(j) ? 1 : 2, effects[j]]]
+       : [],
+   ),
+ )}
+ ${btn('risks', 'Оценить риски →', 'gold wide')}</section>`
+    );
+  }
+  const shared = defectGenes.filter((j) => a.dna[j] && b.dna[j]);
+  const rare = lastCopies(pair);
+  return (
+    header +
+    banner +
+    `<section><h2>Индекс родства · ${Math.round(100 * kin)}%</h2><p>Риск дополнительного дефекта · ${kinRisk(kin)}%. Близкое родство допускается. При риске от 50% возможен второй дефект.</p>
+ <h3>Общие недостатки</h3>${shared.map((j) => badge(j)).join(' ') || 'Нет совпадений'}
+ <h3>Последние носители в классе</h3>${rare.map((j) => badge(j)).join(' ') || 'Нет'}<p>Если потомок не унаследует эти копии, вернуть их можно через мутацию или нового основателя.</p>
+ <p>После скрещивания останется ${db.list.length - 1} бойцов. Выбрать другой результат нельзя.</p>
+ ${btn('stage:1', '← Изменить схему')}${btn('breed', 'Скрестить · два за одного', 'gold', ready().length <= 3)}</section>`
   );
+}
+function lastCopies(pair) {
+  return goodGenes.filter(
+    (j) =>
+      pair.some((p) => p.dna[j]) &&
+      !db.list.some((p) => !pair.includes(p) && skill(p) === skill(pair[0]) && p.dna[j]),
+  );
+}
+function overflow() {
+  return `<h1>Ковен переполнен</h1>${msg('Освободи мест · ' + (db.list.length - limit) + '. Новички отмечены. Проверь скрытые признаки перед выбором.')}${roster('drop')}`;
 }

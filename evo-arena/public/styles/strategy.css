@@ -1,0 +1,268 @@
+.foeBrief,
+.watcher,
+.command,
+.guard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.foeBrief {
+  border-bottom: 1px solid var(--edge);
+  padding-bottom: 6px;
+}
+.foeBrief .pet {
+  width: 86px;
+  height: 86px;
+}
+.foeBrief h2 {
+  margin: 0;
+}
+.tactics .slot {
+  border: 1px solid var(--edge);
+  padding: 6px 0;
+  border-radius: 6px;
+  gap: 2px;
+  background: #201c21;
+}
+.tactics .slot.current {
+  border-color: var(--gold);
+  background: #352921;
+}
+.tactics .slot b {
+  font: 600 14px 'Segoe UI';
+}
+.tactics .slot.past {
+  opacity: 0.48;
+}
+.tactics .end {
+  align-self: center;
+}
+.debrief strong {
+  color: var(--gold);
+}
+.guard {
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px;
+  margin: 6px 0;
+  font: 14px/1.6 'Segoe UI';
+}
+.guard .pet,
+.watcher .pet {
+  height: 64px;
+  width: 64px;
+  flex-shrink: 0;
+}
+.guard strong {
+  margin-left: auto;
+  font-size: 13px;
+}
+.commit {
+  background: #292323;
+  padding: 8px 18px;
+  border: 1px solid #56473a;
+  border-radius: 8px;
+  margin: 12px 0;
+}
+.command {
+  padding: 8px 15px;
+  background: #2c2421;
+  border-left: 3px solid var(--gold);
+}
+.watcher {
+  position: relative;
+  padding: 6px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: #1f1b20;
+}
+.watcher.on {
+  border-color: var(--gold);
+}
+.watcher small {
+  display: block;
+}
+.debrief {
+  padding: 14px 0;
+}
+.debrief summary {
+  color: var(--gold);
+  cursor: pointer;
+  font-size: 18px;
+}
+.debrief td {
+  vertical-align: top;
+}
+.debrief td:nth-child(2),
+.debrief td:nth-child(3) {
+  width: 29%;
+}
+.debrief td:first-child {
+  width: 6%;
+}
+
+.fieldTeam {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 12px 0 18px;
+}
+.fieldCard {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: linear-gradient(155deg, #292529, #1c1a1e);
+  padding: 16px;
+  border: 1px solid #55483e;
+  border-radius: 8px;
+}
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.identity .pet {
+  width: 100px;
+  height: 96px;
+}
+.identity h2 {
+  margin: 0 0 2px;
+}
+.identity small {
+  color: var(--gold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.fieldStats {
+  padding: 9px 0;
+  text-align: center;
+}
+.signature {
+  border-block: 1px solid #463c38;
+  padding: 10px 0;
+  min-height: 84px;
+  font-size: 14px;
+  color: #cfc4b6;
+}
+.signature b {
+  color: var(--gold);
+}
+.geneLine {
+  padding: 9px 0;
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  font-size: 14px;
+  line-height: 1.35;
+  color: #e3dcd2;
+}
+.geneLine + .geneLine {
+  border-top: 1px solid #393337;
+}
+.fieldCard button {
+  margin-top: auto;
+}
+.linkNote {
+  font-size: 14px;
+  color: #eed399;
+  border-left: 2px solid #bd9756;
+  padding: 6px 10px;
+  margin: 6px 0;
+}
+.liveGenes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 16px;
+  font-size: 14px;
+  color: #dfc897;
+  background: #221f21;
+}
+.liveGenes span {
+  padding: 4px 8px;
+}
+.redirect {
+  position: absolute;
+  inset: auto 0 0;
+  background: #573526;
+  color: white;
+  padding: 6px;
+  text-align: center;
+}
+@media (max-height: 820px) {
+  main:has(.fieldTeam),
+  main:has(.transport) {
+    padding-top: 4px;
+  }
+  .foeBrief .pet {
+    height: 60px;
+    width: 60px;
+  }
+  .identity .pet {
+    width: 74px;
+    height: 74px;
+  }
+  .fieldCard {
+    padding: 10px;
+  }
+  .tactics .slot {
+    padding: 3px 0;
+  }
+  .geneLine {
+    padding: 6px 0;
+  }
+  .signature {
+    padding: 7px 0;
+    min-height: 74px;
+  }
+}
+
+.fieldCard .bar {
+  width: 100%;
+  max-width: none;
+  text-align: center;
+  margin: 0;
+}
+.foeBrief .pet,
+.identity .pet,
+.guard .pet,
+.watcher .pet {
+  margin: 0;
+  flex: none;
+}
+.foeBrief {
+  gap: 20px;
+}
+.commit button.gold {
+  min-width: 175px;
+}
+.geneLab {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  margin: 12px 0;
+  background: #282420;
+  border: 1px solid #554638;
+  border-radius: 8px;
+}
+.geneLab select {
+  min-width: 270px;
+  max-width: 440px;
+}
+
+.goalInfo {
+  margin: 12px 0;
+  padding: 12px;
+  background: #282420;
+  border-left: 3px solid #aa8f61;
+}
+.fieldCard.unfit {
+  opacity: 0.55;
+}
+.fieldCard.unfit strong {
+  color: #e2a295;
+}
+.fieldCard {
+  margin: 0;
+}

@@ -7,21 +7,11 @@ function specialCast(p, s, a) {
         `<span class="casting spell${role}">${classIcon(p)}<b>${label}</b></span>`,
       );
   };
-  const labels = [
-    'Рывок',
-    'Исцеление',
-    'Купол',
-    'Возвращение',
-    'Ярость',
-    'Яд · 4 хода',
-    'Без усталости',
-    'Запрет',
-  ];
-  if ([0, 4, 5, 7].includes(role))
-    banner(document.querySelector('.arena .fighter:last-child'), labels[role]);
+  const labels = classes.map((c) => c[1]);
+  if (role === 0) banner(document.querySelector('.arena .fighter:last-child'), labels[role]);
   else
     s.hp.forEach((v, j) => {
-      if (role === 3 ? v || !a.firstHp[j] : !v) return;
+      if (!v || (active(p, 36) && j !== unit)) return;
       const gain = a.firstHp[j] - v;
       const text = gain
         ? '+' + gain + ' HP'
@@ -59,7 +49,7 @@ async function playTurn(i: number) {
     a = model.step(s, i),
     x = a.next,
     f = session.enemy;
-  const action = i < 0 ? 4 : i % 4,
+  const action = moveIndex(i),
     kind = f.pattern[s.turn],
     move = a.cancelled ? 'Приём отменён' : attacks[kind][0];
   const foeBefore = foeView(f, s);
@@ -67,7 +57,7 @@ async function playTurn(i: number) {
     right = document.querySelector<HTMLElement>('.fighter:last-child');
   const center = document.querySelector<HTMLElement>('.arena .center');
   const lowMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const beat = (ms: number) => waitBeat(lowMotion ? ms * 0.38 : ms);
+  const beat = (ms: number) => combatDelay(lowMotion ? ms * 0.38 : ms);
   const arena = center.parentElement;
   const gap = right.getBoundingClientRect().left - left.getBoundingClientRect().left;
   const reach = gap - left.querySelector('.pet').getBoundingClientRect().height * 0.74;
@@ -87,7 +77,7 @@ async function playTurn(i: number) {
           : side === right
             ? '#ffcd6a'
             : kind === 4
-              ? elements[chapter][5]
+              ? elements[session.q][1]
               : '#ff735b';
       side.style.setProperty('--hit', sparkColor);
       const burst = document.createElement('div');
@@ -109,27 +99,33 @@ async function playTurn(i: number) {
   const app = id('app');
   busy = true;
   app.setAttribute('aria-busy', 'true');
-  app.querySelectorAll('button').forEach((el) => (el.disabled = true));
+
   try {
     const fee = a.fee || 0,
       life = a.firstHp[u];
 
-    const chosen = app.querySelector('[data-do="act:' + i + '"]');
-    chosen.classList.add('playing');
-    title('Твой ход', actionName(p, action));
+    title(names[p.n] + ' · Беллман', a.counter ? 'Контратака' : actionName(p, action));
     if (action === 3) specialCast(p, s, a);
-    if (action !== 3 || ![1, 3].includes(skill(p)))
-      left.classList.add('cast', 'cast' + (action === 1 ? 2 : 1));
+    if (action === 5)
+      right.insertAdjacentHTML(
+        'beforeend',
+        `<span class="casting spell2">${icon('bolt')}<b>Срыв чар</b></span>`,
+      );
+    if (action !== 3 || skill(p) !== 1) left.classList.add('cast', 'cast' + (action === 1 ? 2 : 1));
     await beat(450);
-    if (a.hit) impact(right, Math.max(0, foeBefore.hp - a.hit), foeBefore.max, '−' + a.hit, 'wound');
+    if (view !== 'road' || room() !== s) return;
+    if (a.hit)
+      impact(right, Math.max(0, foeBefore.hp - a.hit), foeBefore.max, '−' + a.hit, 'wound');
     if (life > s.hp[u]) impact(left, life, p.v[0], '+' + (life - s.hp[u]), 'safe');
     if (fee) impact(left, life, p.v[0], '−' + fee, 'price');
     if (!x.foe || !life) {
       title('Бой окончен', 'Победа');
       if (!x.foe) right.classList.add('fallen');
       await beat(950);
+      if (view !== 'road' || room() !== s) return;
     } else {
       await beat(660);
+      if (view !== 'road' || room() !== s) return;
       // Тряска и замах управляют одной трансформацией. Завершаем реакцию до ответа.
       right.classList.remove('wound');
       left.classList.remove('cast', 'cast' + (action === 1 ? 2 : 1));
@@ -140,7 +136,7 @@ async function playTurn(i: number) {
         'Ход противника',
         move,
         a.cancelled
-          ? 'Запрет'
+          ? 'Срыв чар'
           : blocked
             ? 'Защита'
             : kind === 15
@@ -150,13 +146,23 @@ async function playTurn(i: number) {
       if (!a.cancelled && kind !== 15 && kind !== 6) {
         right.style.setProperty(
           '--aura',
-          kind === 4 ? elements[chapter][5] : kind === 1 ? '#ff433b' : '#ff8849',
+          kind === 4 ? elements[session.q][1] : kind === 1 ? '#ff433b' : '#ff8849',
         );
         right.classList.add('retaliate');
       }
       if (blocked) left.insertAdjacentHTML('beforeend', '<div class="ward">' + glyph(2) + '</div>');
       await beat(kind === 15 ? 470 : 720);
+      if (view !== 'road' || room() !== s) return;
       if (recovered > 0) impact(right, x.foe, f.hp, '+' + recovered + ' HP', 'safe');
+      for (let j = 0; j < x.hp.length; j++)
+        if (j !== u && (a.firstHp[j] !== x.hp[j] || a.target === j)) {
+          const delta = x.hp[j] - a.firstHp[j];
+          const card = app.querySelector('[data-do="unit:' + j + '"]');
+          card?.insertAdjacentHTML(
+            'beforeend',
+            `<span class="redirect">${a.target === j ? 'Провокация · ' : ''}${delta > 0 ? '+' : ''}${delta} HP</span>`,
+          );
+        }
       const loss = life - x.hp[u];
       impact(
         left,
@@ -171,7 +177,14 @@ async function playTurn(i: number) {
               : 'Без урона',
         loss ? 'wound' : 'safe',
       );
-      if (kind !== 15 && x.hp[u])
+      if (a.cancelled) title('Срыв чар', 'Приём отменён');
+      else if (a.target !== u)
+        title(
+          'Провокация',
+          names[session.team[a.target].n],
+          a.immune ? 'Иммунитет' : 'Перехват атаки',
+        );
+      else if (kind !== 15 && x.hp[u])
         title(
           'Ход противника',
           move,
@@ -182,16 +195,20 @@ async function playTurn(i: number) {
               : 'Нет урона',
         );
       x.hp.forEach((hp, j) => {
-        if (!hp && s.hp[j]) app.querySelector('[data-do="unit:' + j + '"]')?.classList.add('knocked');
+        if (!hp && s.hp[j])
+          app.querySelector('[data-do="unit:' + j + '"]')?.classList.add('knocked');
       });
       if (!x.hp[u]) left.classList.add('fallen');
       if (x.turn >= f.pattern.length) title('Катаклизм', 'Время вышло');
       else if (!x.hp[u]) title('Итог хода', 'Боец выбыл');
       await beat(910);
+      if (view !== 'road' || room() !== s) return;
     }
   } finally {
-    busy = false;
-    app.removeAttribute('aria-busy');
-    if (view === 'road' && room() === s) act(i);
+    if (view === 'road' && room() === s) {
+      busy = false;
+      app.removeAttribute('aria-busy');
+      advancePlan(i);
+    }
   }
 }

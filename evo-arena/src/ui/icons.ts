@@ -35,33 +35,25 @@ const paths = {
   hour: 'M5 3h14M5 21h14M7 3q0 7 5 9-5 3-5 9M17 3q0 7-5 9 5 3 5 9',
   chain: 'M5 5l14 14M17 3l4 4-5 5-4-4ZM7 21l-4-4 5-5 4 4Z',
 };
-const guides = {
-  heart: 'Здоровье · при нуле боец выбывает до воскрешения или конца похода',
-  sword: 'Атака · основа урона',
-  wing: 'Скорость · каждый пункт сверх скорости врага снижает физический урон на 1',
-  shield: 'Броня · снижает физический урон',
-  bolt: 'Сила отряда · два заряда нужны для обета',
-  soul: 'Души · результат похода. Сохрани их, выйдя живым или победив босса',
-  ash: 'Пепел · плата за анализ и гадание. Дают за дубликаты и оценки S или A',
-
-  gene: 'Гены · потомок получает по одной копии от каждого родителя',
-  seal: 'Печать · гарантирует повышение тира при скрещивании пары одного тира',
-};
 const colors = {
-  heart: '#ff948f',
-  sword: '#efc28b',
-  wing: '#9cd8d7',
-  shield: '#a3b8fb',
-  bolt: '#ffdc73',
-  eye: '#cfafff',
-  soul: '#80ece2',
-  ash: '#ffad75',
-  seal: '#eac879',
-  gene: '#bbd790',
-  fire: '#ff8349',
-  ice: '#83dcff',
-  toxin: '#b4e470',
-  drop: '#ff7481',
+  heart: '#d69185',
+  fire: '#e29c6e',
+  ice: '#96bccb',
+  shield: '#b8cbd1',
+  toxin: '#bdc68c',
+  sword: '#dbba81',
+  soul: '#dcb679',
+  bolt: '#f5cc84',
+  wing: '#b7ccb2',
+};
+const guides: any = {
+  heart: 'Здоровье · раненый пропустит один бой',
+  sword: 'Атака',
+  wing: 'Скорость сверх скорости врага снижает физический урон',
+  shield: 'Броня снижает физический урон',
+  bolt: 'Сила · два заряда для обета',
+  gene: 'Наследование',
+  soul: 'Стойкость ковена',
 };
 function icon(k: string, tip = '', color = '') {
   const label = tip || guides[k] || '';
@@ -101,6 +93,19 @@ const geneIcons = [
   'drop',
   'ice',
   'moon',
+  'sword',
+  'shield',
+  'skull',
+  'eye',
+  'link',
+  'heart',
+  'fire',
+  'heart',
+  'sword',
+  'cross',
+  'target',
+  'link',
+  'bolt',
 ];
 const statIcons = ['heart', 'sword', 'wing', 'shield'];
 function badge(i, hidden = false) {
@@ -119,28 +124,6 @@ function classLabel(p, full = false) {
   const [name, move, , color] = classes[skill(p)];
   return `<span class="roleLabel" style="color:${color}" data-tip="${actionHint(p, 3)}">${classIcon(p)} ${name}${full ? ' · ' + move : ''}</span>`;
 }
-function classBook(t: number) {
-  const weights = roleWeights[t];
-  const cards = weights
-    .map((w, role) => {
-      if (!w) return '';
-      const [name, move, desc, color] = classes[role];
-      const odds = ((100 * w) / sum(weights)).toLocaleString('ru-RU', { maximumFractionDigits: 2 });
-      return `<article style="border-color:${color}"><div>${classIcon({ skill: role })}</div><div><strong style="color:${color}">${name} · ${move}</strong>　<small>${minimumTier(role) === 2 ? 'Ультраредкий · ' : ''}${odds}%</small><br>${desc}${stats({ v: profile(role, t) })}</div></article>`;
-    })
-    .join('');
-  popup(`<div class="line"><h2>Классы</h2>${ranks.map((r, j) => btn('bookTier:' + j, 'Тир ' + r + ' · ' + roleWeights[j].filter(Boolean).length, t === j ? 'on' : '')).join('')}</div>
- <p>Шанс на одно существо из награды и базовые характеристики тира. Скрещивание сохраняет класс родителей.</p>
- <div class="roleBook">${cards}</div>`);
-}
-function glossary() {
-  popup(
-    '<h2>Памятка крепости</h2>' +
-      Object.keys(guides)
-        .map((k) => '<p>' + icon(k) + ' ' + guides[k] + '</p>')
-        .join(''),
-  );
-}
 function tip(e) {
   const el = e.target.closest('[data-tip]'),
     box = id('hint');
@@ -151,7 +134,8 @@ function tip(e) {
   box.textContent = el.dataset.tip;
   const r = el.getBoundingClientRect();
   box.style.left = Math.max(8, Math.min(innerWidth - box.offsetWidth - 8, r.left)) + 'px';
-  box.style.top = (r.top > box.offsetHeight + 12 ? r.top - box.offsetHeight - 8 : r.bottom + 8) + 'px';
+  box.style.top =
+    (r.top > box.offsetHeight + 12 ? r.top - box.offsetHeight - 8 : r.bottom + 8) + 'px';
 }
 document.addEventListener('mouseover', tip);
 document.addEventListener('focusin', tip);

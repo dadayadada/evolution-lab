@@ -8,11 +8,16 @@ assert(end > 0);
 vm.runInContext(js.slice(0, end), ctx);
 function verifyGame() {
   freshDB();
-  assert.deepEqual(
-    party().map((p) => p.n),
-    [0, 1, 2],
-  );
+  assert.equal(db.list.length, 12);
+  for (const k of [0, 1, 2]) assert.equal(db.list.filter((p) => skill(p) === k).length, 4);
+  assert(db.list.every((p) => p.gen === 0 && activeList(p).filter((j) => !flaw(j)).length === 1));
   assert.deepEqual(party().map(skill), [2, 0, 1]);
+  const recruit = (n) => {
+    const role = [2, 0, 1][n],
+      dna = emptyDNA();
+    dna[[9, 0, 19][n]] = 2;
+    return creature(n, profile(role), dna, role);
+  };
   const team = [0, 1, 2].map(recruit);
   for (const [hp, expected] of [
     [112, 22],
@@ -25,9 +30,6 @@ function verifyGame() {
     assert.equal(rules.step({ ...state, foe: 50 }, 1).next.foe, 50 + expected);
     assert.equal(rules.step({ ...state, foe: hp - 1 }, 1).next.foe, hp);
     assert.equal(rules.step({ ...state, foe: 1 }, 0).next.foe, 0);
-    const ban = rulesFor([{ ...team[0], skill: 7 }], { ...encounter(0, 'boss'), hp, pattern: [15, 0] });
-    const move = ban.step({ ...ban.fresh(), foe: 90 }, 3);
-    assert.equal(move.next.foe, 90 - move.hit);
   }
   const fight = (...pattern) => rulesFor(team, { ...encounter(0, 'boss'), pattern });
   assert.equal(new Set(scripts.flat()).size, 16);
@@ -60,126 +62,41 @@ function verifyGame() {
     return m.over(x) ? m.value(x) : Math.max(...m.moves(x).map((c) => brute(m.step(x, c).next)));
   }
   assert.equal(m.solve(m.fresh()), brute(m.fresh()));
-  let losses = 0;
-  for (let q = 0; q < 4; q++) {
-    const t = [0, 0, 1, 2][q];
-    const group = team.map((p, i) =>
-      creature(kinds[t][i], profile(skill(p), t), p.dna, undefined, skill(p)),
-    );
-    // Передышка Пастыря льда теперь возвращает 68 HP. Проверяем оба маршрута.
-    if (q === 1) {
-      const plain = rulesFor(group, encounter(q, 'boss'));
-      assert.equal(plain.solve(plain.fresh()), 0);
-    }
-    m = rulesFor(group, encounter(q, 'boss', q === 1 ? 8 : 0));
-    if (q === 3) {
-      const initial = rulesFor(team, encounter(q, 'boss', 8));
-      assert.equal(initial.solve(initial.fresh()), 0);
-    }
-    s = m.fresh();
-    const best = m.solve(s),
-      original = JSON.stringify(s);
-    assert(best > WIN);
-    assert(best >= m.path(s, true).v);
-    if (!m.path(s, true).v) losses++;
-    for (const c of m.path(s).route) {
-      assert(m.moves(s).includes(c));
-      s = m.step(s, c).next;
-      assert.equal(m.solve(s), best);
-    }
-    assert.equal(m.value(s), best);
-    assert.equal(JSON.stringify(m.fresh()), original);
+  assert.throws(() => creature(0, profile(0), emptyDNA(), 3));
+  for (const role of [0, 1, 2]) {
+    const row = [founder(role, 9, true), founder(role, 0, true)];
+    const child = offspring(row, 0);
+    assert.equal(skill(child), role);
+    const m = rulesFor(row, { ...encounter(0, 'boss'), pattern: [1, 0, 3] });
+    const s = m.fresh();
+    assert(m.moves(s).includes(3));
+    assert(m.step(s, 3).next.used & 1);
+    assert.equal(m.solve(s), m.path(s).v);
   }
-  assert(losses > 0);
-  // Перебираем билеты розыгрыша, включая обе границы редких классов.
-  const random = Math.random;
-  try {
-    for (let t = 0; t < 3; t++) {
-      const expected = [
-        [1, 1, 1, 0, 0, 0, 0, 0],
-        [1, 1, 1, 0, 1, 1, 0, 1],
-        [16, 16, 16, 2, 16, 16, 2, 16],
-      ][t];
-      const count = Array(8).fill(0);
-      for (let j = 0; j < sum(expected); j++) {
-        Math.random = () => (j + 0.5) / sum(expected);
-        const role = rollRole(t);
-        count[role]++;
-        for (const n of kinds[t]) assert.equal(creature(n, [100, 20, 10, 5], emptyDNA()).skill, role);
-        const p = prize([0, 2, 3][t]);
-        assert.equal(rank(p.n), t);
-        assert.equal(skill(p), role);
-      }
-      assert.deepEqual(count, expected);
-    }
-  } finally {
-    Math.random = random;
-  }
-  assert.throws(() => creature(0, profile(3, 0), emptyDNA(), undefined, 3));
-  assert.throws(() => creature(10, profile(6, 1), emptyDNA(), undefined, 6));
-  const trio = [0, 1, 2].map(recruit);
-  for (let id = 0; id < 8; id++) {
-    trio[0].skill = id;
-    trio[1].skill = id;
-    const reward = prize(0);
-    const basis = profile(skill(reward), 0);
-    reward.g.forEach((v, j) => assert(Math.abs(v - basis[j]) <= basis[j] * 0.08 + 0.5));
-
-    const level = minimumTier(id);
-    const pair = kinds[level]
-      .slice(0, 2)
-      .map((n) => creature(n, profile(id, level), emptyDNA(), undefined, id));
-    assert.equal(offspring(pair, 0, level, kinds[level][2], true).skill, id);
-    if (level > 0) assert.throws(() => offspring(pair, 0, 0, 1, true));
-    const rules = rulesFor(trio, { ...encounter(0, 'boss'), pattern: [1, 0, 3] });
-    const t = rules.fresh();
-    t.hp[0] = 78;
-    t.tired[1] = 2;
-    if (id === 3) {
-      assert(!rules.moves(t).includes(3));
-      t.hp[1] = 0;
-    }
-    assert(rules.moves(t).includes(3));
-    const { next: y, hit } = rules.step(t, 3);
-    assert(y.used & 1);
-    if (id === 3) {
-      assert.equal(y.hp[1], 28);
-      assert.equal(hit, 0);
-    }
-    if (id === 4) assert.equal(hit, 46);
-    if (id === 5) assert.equal(y.poison, 4);
-    if (id === 6) assert.deepEqual(y.tired, [0, 0, 0]);
-    if (id === 7) {
-      assert.equal(y.hp[0], 78);
-      assert(!rulesFor(trio, encounter(0, 'boss')).moves(t).includes(3));
-    }
-    assert(Number.isFinite(rules.solve(t)));
-  }
-
   assert(!compatible(team[0], team[1]));
   assert(!compatible(team[0], team[0]));
-  assert.throws(() => offspring(team.slice(0, 2), 0, 0, 1, true));
-  const other = creature(10, profile(2, 1), team[1].dna, undefined, 2);
+  assert.throws(() => offspring(team.slice(0, 2), 0));
+  const other = creature(10, profile(2), team[1].dna, 2);
   assert(compatible(team[0], other));
   const pair = [team[0], other];
   for (let i = 0; i < 6; i++) {
-    const child = offspring(pair, i, 0, 0, true);
+    const child = offspring(pair, i);
     assert.equal(child.gen, 1);
     assert(!('uses' in child));
     assert.equal(child.skill, 2);
     assert.deepEqual(child.origin.raw, profile(2, 0));
-    assert.equal(child.dna.length, 33);
+    assert.equal(child.dna.length, features.length);
     assert(child.dna.every((n) => n >= 0 && n <= 2));
     assert.deepEqual(child.origin.inherited[9], [1, 0]);
   }
   const healer = rulesFor(team, { ...encounter(0, 'boss'), pattern: [6, 0] });
-  const burned = healer.fresh([90, 0, 50]);
+  const burned = healer.fresh([20, 0, 12]);
   burned.burn = [2, 0, 2];
   const healed = healer.step(burned, 11);
   assert.equal(healed.hit, 0);
-  assert.deepEqual(healed.next.hp, [137, 0, 76]);
+  assert.deepEqual(healed.next.hp, [32, 0, 21]);
   assert.deepEqual(healed.next.burn, [0, 0, 0]);
-  assert.deepEqual(burned.hp, [90, 0, 50]);
+  assert.deepEqual(burned.hp, [20, 0, 12]);
   for (const [gene, k] of [
     [27, 12],
     [28, 13],
@@ -192,7 +109,7 @@ function verifyGame() {
     fighter.dna = emptyDNA();
     const run = () => {
       const r = rulesFor([fighter], { ...encounter(0, 'boss'), pattern: [k, 0] });
-      return r.step(r.fresh([40]), 0);
+      return r.step(r.fresh([11]), 0);
     };
     const a = run();
     fighter.dna[gene] = 2;
@@ -210,12 +127,262 @@ function verifyGame() {
   const oldRand = Math.random;
   try {
     Math.random = () => 0.2;
-    const child = offspring(family, 0, 0, 1, true);
+    const child = offspring(family, 0);
     assert(child.origin.defects.length > 0);
     assert(child.origin.defects.every((j) => active(child, j) && flaw(j)));
   } finally {
     Math.random = oldRand;
   }
-  console.log('OK · Bellman, 4 bosses, 16 attacks, statuses, 6 inheritance schemes, 8 classes');
+  console.log('OK · Bellman, 4 bosses, 16 attacks, statuses, 6 inheritance schemes, 3 classes');
 }
 vm.runInContext('(' + verifyGame.toString() + ')()', ctx);
+
+function verifyStrategy() {
+  freshDB();
+  assert.equal(features.length, 46);
+  assert.equal(effects.length, features.length);
+  assert.equal(geneIcons.length, features.length);
+  assert.equal(classes.length, 3);
+  const fighter = (role, ...genes) => {
+    const dna = emptyDNA();
+    for (const j of genes) dna[j] = 2;
+    return creature(0, profile(role), dna, role, Math.max(0, genes.length - 1));
+  };
+  const fight = (team, pattern, hp = 900) =>
+    rulesFor(team, { ...encounter(0, 'boss'), hp, pattern });
+  const team = party(),
+    model = fight(team, [1, 7, 0], 100),
+    start = model.fresh();
+  function brute(s) {
+    const win = !s.foe && s.hp.some(Boolean);
+    if (!win && model.over(s)) return -1;
+    const lost = team.length - s.hp.filter(Boolean).length;
+    const value =
+      (win ? [1000, 750, 400] : [500, 250, 100])[lost] +
+      Math.round((90 * sum(s.hp)) / sum(start.hp)) +
+      (win ? s.power : 0);
+    return Math.max(value, ...model.moves(s).map((c) => brute(model.step(s, c).next)));
+  }
+  const plan = planBattle(model, team, start);
+  assert.equal(plan.final.score, brute(start));
+  assert.equal(plan.best, model.solve(start));
+  for (const branch of plan.steps[0].branches) {
+    let state = start;
+    for (const action of branch.route) {
+      if (action === RETREAT) {
+        assert(model.canRetreat(state));
+        break;
+      }
+      assert(model.moves(state).includes(action));
+      state = model.step(state, action).next;
+    }
+    assert.deepEqual(state.hp, branch.hp);
+    assert.equal(state.turn, branch.turn);
+  }
+  // Две неизбежные потери: победа достижима, но Беллман уводит отряд.
+  const fragile = [0, 1, 2].map(() => fighter(0, 33, 34));
+  const trap = fight(fragile, [1, 1, 0], 38);
+  const retreat = planBattle(trap, fragile, trap.fresh([5, 5, 5]));
+  assert(retreat.best > 0);
+  assert.equal(retreat.steps[0].chosen.c, RETREAT);
+  const fire = (genes) => {
+    const row = [fighter(0, ...genes)],
+      m = fight(row, [2, 0], 22);
+    return planBattle(m, row, m.fresh([8]));
+  };
+  assert.equal(fire([]).final.outcome, 'Отступление');
+  assert.equal(fire([0]).final.outcome, 'Победа');
+  assert(fire([0]).steps[0].genes.some((s) => s.includes(features[0])));
+  let m = fight([fighter(0, 33, 34)], [1, 1]);
+  assert.deepEqual(m.moves({ ...m.fresh(), power: 2 }), [0, 3]);
+  m = fight([fighter(0, 37)], [0, 0]);
+  assert.deepEqual(m.moves(m.step(m.fresh(), 0).next), [0]);
+  assert(m.moves(m.step(m.fresh(), 3).next).includes(0));
+  m = fight([fighter(1, 38), fighter(0)], [1, 1]);
+  assert.deepEqual(
+    m.moves(m.fresh([21, 6])).filter((c) => c < 4),
+    [1, 3],
+  );
+  m = fight([fighter(1, 36), fighter(0)], [6, 0]);
+  assert.deepEqual(m.step(m.fresh([12, 12]), 3).next.hp, [21, 12]);
+  m = fight([fighter(0), fighter(0, 35), fighter(0, 39)], [1, 0, 1]);
+  const after = m.step(m.fresh([10, 20, 20]), 0).next;
+  assert.equal(m.reason(after, 1, 0), 'Паника');
+  assert.equal(m.step(after, 8).hit, 13);
+  assert.equal(m.step(after, 8).next.panic, 0);
+  m = fight([fighter(0, 40)], [6, 0]);
+  assert.equal(m.step(m.fresh([15]), 1).next.hp[0], 17);
+  m = fight([fighter(0, 41)], [1, 2]);
+  assert.equal(m.step(m.fresh(), 1).hit, 7);
+  m = fight([fighter(0), fighter(2, 42, 10)], [1, 0]);
+  const rescue = m.step(m.fresh([5, 10]), 0).next;
+  assert.deepEqual(rescue.hp, [5, 1]);
+  assert.equal(rescue.sacrifice, 2);
+  assert.equal(rescue.ghost, 2);
+  m = fight([fighter(2, 43, 0), fighter(0)], [0, 2, 1]);
+  const intercept = m.step(m.step(m.fresh(), 1).next, 4);
+  assert.equal(intercept.target, 0);
+  assert.deepEqual(intercept.next.hp, [40, 24]);
+  assert(intercept.immune);
+  m = fight([fighter(0, 44), fighter(2)], [1, 0]);
+  assert.deepEqual(m.step(m.fresh(), 0).next.hp, [16, 29]);
+  m = fight([fighter(0, 45)], [2, 2]);
+  const charged = { ...m.fresh(), power: 2 };
+  assert(m.moves(charged).includes(12));
+  assert(!m.moves({ ...charged, mute: [1] }).includes(12));
+  const cast = m.step(charged, 12);
+  assert(cast.cancelled);
+  assert.equal(cast.next.power, 1);
+  assert.equal(cast.next.burn[0], 0);
+  assert(!m.moves(cast.next).includes(12));
+  assert.equal(m.actor(charged, 12), 0);
+  // Дуэльные эффекты не требуют второго бойца.
+  m = fight([fighter(0, 19)], [1, 0]);
+  assert.equal(m.step(m.fresh([10]), 1).next.hp[0], 14);
+  m = fight([fighter(0, 43)], [1, 0]);
+  assert.equal(m.step(m.step(m.fresh(), 1).next, 0).hit, 13);
+  m = fight([fighter(0, 42)], [1, 1]);
+  assert.equal(m.step(m.fresh(), 0).next.hp[0], 16);
+  m = fight([fighter(0, 23)], [6, 0]);
+  assert.deepEqual(m.moves(m.step({ ...m.fresh(), power: 2 }, 2).next), [-1]);
+  m = fight([fighter(0, 35)], [1, 0]);
+  assert.deepEqual(m.moves(m.step(m.fresh(), 0).next), [-1]);
+  const source = [fighter(0, 0)];
+  const enemy = { ...encounter(0, 'boss'), hp: 22, pattern: [2, 0] };
+  const sim = rulesFor(source, enemy);
+  const policy = planBattle(sim, source, sim.fresh([8]));
+  const snapshot = JSON.stringify(source);
+  const comparison = geneTrial(source, { enemy, policy }, 0, 0);
+  assert.equal(comparison.plan.final.outcome, 'Отступление');
+  assert.equal(policy.final.outcome, 'Победа');
+  assert.equal(JSON.stringify(source), snapshot);
+  const oldRand = Math.random;
+  try {
+    Math.random = () => 0.5;
+    const pair = [fighter(2, 33, 43, 45), fighter(2, 33, 43, 45)];
+    const child = offspring(pair, 0);
+    for (const gene of [33, 43, 45]) assert(active(child, gene));
+    const r = fight([child], [0, 2]);
+    assert(!r.moves(r.fresh()).includes(1));
+  } finally {
+    Math.random = oldRand;
+  }
+  console.log('OK · Bellman vs exhaustive search, 46 traits, inheritance and combat interactions');
+}
+vm.runInContext('(' + verifyStrategy.toString() + ')()', ctx);
+
+function verifyCampaign() {
+  freshDB();
+  // Тестируем реальные обработчики селекции, без зависимости от разметки.
+  const prev = [render, popup];
+  render = () => {};
+  popup = () => {};
+  globalThis.confirm = () => true;
+  globalThis.window = { scrollTo() {} };
+  view = 'coven';
+  parents = [1, 2];
+  stage = 2;
+  breed();
+  assert.equal(db.list.length, 11);
+  assert(!findPet(1) && !findPet(2));
+  assert.equal(db.squad[0], 13);
+  assert.equal(findPet(13).gen, 1);
+  assert.deepEqual(findPet(13).family[0], [1, 2]);
+  assert.equal(db.journal.length, 1);
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map(potential), [1, 2, 3, 4, 5, 5]);
+  const multi = founder(0, 0, true);
+  multi.dna.fill(2);
+  for (let gen = 0; gen < 7; gen++) {
+    multi.gen = gen;
+    assert.equal(activeList(multi).filter((k) => !flaw(k)).length, potential(gen));
+    assert.equal(activeList(multi).filter(flaw).length, defectGenes.length);
+  }
+  freshDB();
+  function result(type, hp) {
+    const t = { round: db.round, type, hp, team: party() };
+    resolveBattle(t);
+    resolveBattle(t);
+    return t;
+  }
+  const first = result('Победа', [10, 10, 10]);
+  assert.equal(first.loot.length, 9);
+  assert(!findPet(1).wounded);
+  db.squad = [];
+  db.squad.push(2);
+  result('Отступление', [10]);
+  assert(!findPet(1).wounded);
+  assert.equal(db.resolve, 2);
+  assert.equal(db.round, 3);
+  result('Поражение', [0]);
+  assert(findPet(2).wounded);
+  assert.equal(db.resolve, 0);
+  assert(db.ended);
+  freshDB();
+  const hold = rulesFor(party(), enemyAt(7));
+  assert(!hold.canRetreat(hold.fresh()));
+  assert(hold.canRetreat({ ...hold.fresh(), foe: 1 }));
+  assert(!hold.canRetreat({ ...hold.fresh(), foe: 1, chain: true }));
+  // Одна воспроизводимая кампания. Берём родителей только из популяции и реальных наград.
+  const oldRand = Math.random;
+  Math.random = () => 0.4;
+  freshDB();
+  const cross = (a, b) => {
+    assert(a && b && a.uid !== b);
+    parents = [a.uid, b.uid];
+    view = 'coven';
+    stage = 2;
+    scheme = 0;
+    breed();
+    assert(!findPet(a.uid) && !findPet(b.uid));
+    return db.list.at(-1);
+  };
+  const branchA = cross(findPet(5), findPet(6));
+  const branchB = cross(findPet(7), findPet(8));
+  let hero = cross(branchA, branchB);
+  const frost = rulesFor([hero], enemyAt(5));
+  assert.equal(planBattle(frost, [hero], frost.fresh()).final.outcome, 'Отступление');
+  const gifts = [];
+  let helper = findPet(9);
+  for (let i = 0; i < 12; i += 3) {
+    if (i === 3 || i === 6) hero = cross(hero, gifts[i - 1]);
+    if (i === 9) {
+      helper = cross(cross(gifts[8], gifts[7]), gifts[0]);
+      helper = cross(cross(helper, gifts[3]), gifts[6]);
+    }
+    db.squad = [];
+    for (const p of [hero, helper, findPet(1)]) selectMember(p.uid);
+    const lineup = party(),
+      d = planDungeon(lineup, i);
+    assert.equal(d.type, 'Победа', 'Район ' + i);
+    assert.equal(d.battles.length, 3);
+    const hp = lineup.map((p) => p.v[0]);
+    for (const b of d.battles) {
+      assert.deepEqual(b.before, hp);
+      assert.equal(b.policy.start.hp[0], hp[b.slot]);
+      const m = rulesFor([lineup[b.slot]], b.enemy);
+      let state = m.fresh([hp[b.slot]]);
+      for (const step of b.policy.steps) {
+        assert(m.moves(state).includes(step.chosen.c));
+        state = m.step(state, step.chosen.c).next;
+      }
+      assert.equal(state.foe, 0);
+      hp[b.slot] = state.hp[0];
+    }
+    assert.deepEqual(hp, d.hp);
+    assert.equal(d.score, 3000 + sum(hp));
+    const t = result('Победа', hp);
+    assert.equal(t.loot.length, 9);
+    for (const j of [0, 2, 5]) gifts.push(findPet(t.loot[j].uid));
+    assert(t.loot.every((p) => p.gen === 0 && activeList(p).filter((g) => !flaw(g)).length === 1));
+    while (db.pending.length)
+      dismiss(db.list.find((p) => !gifts.includes(p) && !db.squad.includes(p.uid)).uid);
+    assert(db.list.length <= 24);
+  }
+  Math.random = oldRand;
+  assert.equal(db.round, 12);
+  assert(db.ended);
+  assert.equal(db.history.length, 4);
+  [render, popup] = prev;
+  console.log('OK · G0–G4, roster, injuries, retreat, capacity, 12 encounters and campaign end');
+}
+vm.runInContext('(' + verifyCampaign.toString() + ')()', ctx);

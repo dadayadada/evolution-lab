@@ -1,0 +1,508 @@
+.stock,
+.squadRow,
+.arrivals,
+.pairPortraits,
+.stepsNew {
+  display: grid;
+  gap: 12px;
+}
+.brief small,
+.stockCard small {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+.mission {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  padding: 24px 30px;
+  background: #271e1d;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-color: #5d4c38;
+}
+.mission .keep,
+.mission:after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -2;
+}
+.mission:after {
+  content: '';
+  background: linear-gradient(90deg, #181514 10%, #1c1917f5 45%, #221e1ace 67%, #231e1760);
+  z-index: -1;
+}
+.brief {
+  max-width: 79%;
+}
+.brief h1 {
+  font-size: 36px;
+  margin: 6px 0;
+}
+.brief h1 span {
+  font: 600 17px 'Segoe UI';
+  color: #ecb1a2;
+  margin-left: 10px;
+}
+.brief p {
+  margin: 4px 0;
+  color: #e2d3bb;
+}
+.enemyPortrait .pet {
+  height: 180px;
+  width: 200px;
+  margin: 0;
+}
+.forecast {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 13px 0;
+}
+.forecast span {
+  background: #171514db;
+  padding: 6px 9px;
+  border-radius: 4px;
+  font-size: 13px;
+  border: 1px solid #554739;
+}
+.squadRow,
+.stock,
+.pairPortraits,
+.stepsNew {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.squadRow button,
+.stockHead,
+.arrivals > div,
+.pairPortraits > div {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  text-align: left;
+}
+.squadRow button,
+.pairPortraits > div {
+  margin: 0;
+  min-height: 110px;
+  padding: 12px;
+  background: #231f1c;
+  border-color: #63533d;
+}
+.squadRow button:empty {
+  justify-content: center;
+}
+.stock .pet,
+.squadRow .pet,
+.arrivals .pet,
+.pairPortraits .pet {
+  margin: 0;
+  flex: none;
+  width: 84px;
+  height: 84px;
+}
+.squadRow .stats,
+.stock .stats,
+.pairPortraits .stats {
+  justify-content: start;
+  display: flex;
+  gap: 12px;
+  font-size: 13px;
+  margin: 3px 0;
+  flex-wrap: wrap;
+}
+.stats .sig {
+  width: 17px;
+  height: 17px;
+}
+.stockCard {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 14px 16px;
+  background: #201e1c;
+  border-color: #49423b;
+}
+.stockCard.picked {
+  border-color: #b89a65;
+  background: #30291f;
+}
+.stockCard small {
+  color: #d1bb91;
+}
+.stockHead {
+  margin: 7px 0;
+}
+.stockHead b,
+.squadRow b {
+  font:
+    600 18px Georgia,
+    serif;
+}
+.badges {
+  margin-bottom: 10px;
+}
+.rowActions {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.rowActions button {
+  flex: 1;
+  padding: 7px;
+  margin: 0;
+  font-size: 14px;
+}
+.rules {
+  margin: 15px 0;
+  padding: 13px 18px;
+  background: #211e1a;
+  border: 1px solid #494139;
+  border-radius: 6px;
+}
+.rules summary {
+  color: #d9bd8f;
+  cursor: pointer;
+  font-size: 16px;
+}
+.guideList li {
+  margin: 10px 0;
+}
+.arrivals {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  margin-bottom: 16px;
+}
+.arrivals > div {
+  padding: 10px;
+  background: #28231e;
+  border: 1px solid #544739;
+  border-radius: 6px;
+}
+.arrivals .pet {
+  width: 60px;
+  height: 72px;
+}
+.birth {
+  text-align: center;
+}
+.birth .pet {
+  width: 146px;
+  height: 146px;
+  animation: revealBirth 0.55s ease-out;
+}
+@keyframes revealBirth {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.resolve {
+  color: #e4c38d;
+  margin: 0 8px;
+  white-space: nowrap;
+}
+.geneLab {
+  flex-wrap: wrap;
+}
+.geneLab select {
+  min-width: 145px;
+  max-width: 330px;
+}
+@media (max-width: 1150px) {
+  .stock .pet,
+  .squadRow .pet {
+    width: 60px;
+  }
+  .stock .stats,
+  .squadRow .stats {
+    gap: 5px;
+  }
+  .stockCard {
+    padding: 10px;
+  }
+  .squadRow button {
+    gap: 6px;
+  }
+}
+
+.stockCard {
+  position: relative;
+}
+.stockCard.selectable {
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.stockCard.selectable:hover {
+  background: #332c22;
+  border-color: #c3a475;
+}
+.stockCard.unavailable > :not(.rowActions) {
+  opacity: 0.55;
+}
+.stockCard > button.pickCard,
+.stockCard > button.pickCard:hover:enabled {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  pointer-events: none;
+}
+.stockCard:has(.pickCard:focus-visible) {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+.stockCard .rowActions {
+  justify-content: flex-end;
+}
+.stockCard .rowActions button {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+}
+
+.atlas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+}
+.atlas .district {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  text-align: left;
+  gap: 8px;
+  min-height: 218px;
+  padding: 24px;
+  border: 1px solid #554b41;
+  color: #ece3d4;
+  opacity: 1;
+  background: #141315;
+}
+.district .keep,
+.district:after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -2;
+  transition: transform 0.4s;
+}
+.district:after {
+  content: '';
+  z-index: -1;
+  background:
+    linear-gradient(90deg, #121112f5, #17141190 58%, transparent),
+    linear-gradient(0deg, #100f12d9, transparent 65%);
+}
+.district:disabled .keep {
+  filter: saturate(0.6) brightness(0.77);
+}
+.atlas .active {
+  border-color: #ca9f5f;
+  box-shadow: inset 0 0 0 4px #b89c5b24;
+}
+.active:hover .keep {
+  transform: scale(1.055);
+}
+.district strong {
+  font:
+    30px Georgia,
+    serif;
+}
+.district small,
+.districtFoot,
+.barracks span:last-child {
+  color: #dac6a7;
+}
+.districtFoot {
+  margin-top: 14px;
+}
+.active .districtFoot {
+  background: #e2be86;
+  color: #241b13;
+  padding: 7px 14px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+.stops {
+  display: flex;
+  gap: 18px;
+  color: #c5bdb4;
+  font-size: 14px;
+}
+.stops .current {
+  color: #ffda90;
+}
+.cleared {
+  color: #bdd099;
+}
+.barracks {
+  margin: 16px 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 22px;
+  padding: 10px 24px;
+}
+.barracks b {
+  font:
+    22px Georgia,
+    serif;
+}
+.barracks span:last-child {
+  margin-left: auto;
+}
+.headcount {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.headcount .pet {
+  height: 68px;
+  width: 62px;
+}
+.oracle {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  align-items: center;
+  gap: 24px;
+  background: #1f241d;
+  border: 1px solid #626949;
+  margin-top: 12px;
+  padding: 14px 22px;
+  border-radius: 6px;
+}
+.oracle h2 {
+  color: #c6d499;
+  margin: 3px 0;
+}
+.oracle.danger {
+  background: #2b1f1b;
+  border-color: #895b46;
+}
+.oracle.danger h2 {
+  color: #efa98c;
+}
+.hpResult {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 110px;
+  gap: 8px;
+  align-items: center;
+  text-align: right;
+}
+.hpResult meter {
+  width: 100%;
+}
+
+
+.duelist {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 12px 22px;
+  background: #201e1c;
+  border: 1px solid #62533e;
+  border-radius: 6px;
+}
+.duelist .pet {
+  width: 80px;
+  height: 80px;
+}
+.duelist b {
+  font:
+    23px Georgia,
+    serif;
+}
+.duelist > div:last-child {
+  margin-left: auto;
+  max-width: 50%;
+}
+.fieldTeam:has(> :only-child) {
+  grid-template-columns: 1fr;
+}
+
+.rooms3,
+.matchups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.rooms3 article,
+.matchups > div,
+.emptySlot {
+  background: #211e1a;
+  border: 1px solid #554839;
+  border-radius: 6px;
+  padding: 14px;
+}
+.rooms3 .pet {
+  height: 68px;
+  width: 68px;
+  float: right;
+}
+.rooms3 h3 {
+  margin: 4px 0 15px;
+}
+.rooms3 details {
+  font-size: 14px;
+  margin-top: 8px;
+  color: #cfbfaa;
+}
+.intent {
+  display: flex;
+  clear: both;
+  gap: 4px;
+}
+.intent span {
+  background: #151312;
+  flex: 1;
+  padding: 5px 0;
+  text-align: center;
+  border-radius: 3px;
+  font-size: 12px;
+}
+.intent svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: auto;
+}
+.matchups > div {
+  padding: 9px;
+  font-size: 14px;
+}
+.matchups .pet {
+  width: 44px;
+  height: 44px;
+  float: left;
+  margin-right: 10px;
+}
+.matchups b {
+  color: #e4c690;
+}
+.emptySlot {
+  display: grid;
+  place-items: center;
+}
+dialog .matchups {
+  grid-template-columns: 1fr;
+}

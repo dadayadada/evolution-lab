@@ -1,12 +1,12 @@
-function landscape() {
-  let seed = 668 + chapter * 9 + 0,
+function landscape(chapterIndex = chapter) {
+  let seed = 668 + chapterIndex * 9 + 0,
     rand = (n) => {
       seed = (seed * 16807) % 2147483647;
       return seed % n | 0;
     };
   let out =
     '<svg class="keep" viewBox="0 0 960 320" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#110f19"/><stop offset=".54" stop-color="' +
-    ['#a64f41', '#4f7592', '#8a3853', '#3b7075'][chapter] +
+    ['#a64f41', '#4f7592', '#8a3853', '#3b7075'][chapterIndex] +
     '"/><stop offset="1" stop-color="#181720"/></linearGradient><radialGradient id="haze"><stop stop-color="#ffc58a" stop-opacity=".85"/><stop offset="1" stop-color="#da7552" stop-opacity="0"/></radialGradient></defs><rect width="960" height="320" fill="url(#sky)"/><circle cx="613" cy="111" r="189" fill="url(#haze)"/><circle cx="613" cy="111" r="70" fill="#ffcc93"/><circle cx="628" cy="100" r="63" fill="#492b35" opacity=".92"/>';
   const rect = (x, y, w, h, c) =>
     '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + c + '"/>';
@@ -58,11 +58,11 @@ function landscape() {
   for (let i = 0; i < 190; i++) out += rect(rand(960), 263 + rand(56), rand(45), 1 + rand(4), '#26212b');
   for (let i = 0; i < 90; i++) out += rect(rand(960), 150 + rand(155), 1 + rand(3), 2, '#ee945799');
 
-  if (view === 'map' && chapter === 2) {
+  if (view === 'home' && chapterIndex === 2) {
     for (let i = 0; i < 960; i += 68) out += rect(i, 0, 7, 260, '#100d17aa');
     for (let i of [25, 118]) out += rect(0, i, 960, 9, '#17121bdd');
   }
-  if (view === 'map' && chapter === 3) {
+  if (view === 'home' && chapterIndex === 3) {
     for (let x of [70, 380, 690]) {
       out +=
         '<path d="M' +
