@@ -551,3 +551,55 @@ dialog .matchups {
   padding: 12px 16px;
   margin: 12px 0;
 }
+
+/* Пять основателей и две наследуемые характеристики */
+body .prologue .founders { grid-template-columns: repeat(5,minmax(0,1fr)); gap: 8px; }
+body .founders .pet { height: clamp(90px,10vw,148px); max-width:100%; }
+body .founders h2 { font-size:clamp(17px,1.65vw,26px); }
+body .founders .stats { display:flex; justify-content:center; margin:10px 0; gap:12px; }
+body .founders .trait { white-space: normal; }
+body .genes { grid-template-columns: repeat(2,1fr); }
+body .stock .stats { grid-template-columns: repeat(2,1fr); }
+body #modal:has(.rooms3) { width:min(1120px,94vw); }
+
+@media (min-width: 1080px) {
+  body .stock.startingStock { grid-template-columns: repeat(5,minmax(0,1fr)); gap: 10px; }
+  .startingStock .stockCard { text-align:center; padding: 12px 7px; }
+  .startingStock .stockHead { display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .startingStock .stockHead .pet { height:80px; width:95px; }
+  .startingStock .stats,.startingStock .badges,.startingStock .rowActions { display:flex; justify-content:center; }
+  .startingStock .roleLabel { font-size: 13px; }
+}
+
+/* Действия бойца видны до похода без наведения. */
+.moveList {
+  display: grid;
+  width: 100%;
+  text-align: left;
+  border-block: 1px solid #51463b;
+  margin: 8px 0;
+}
+.moveInfo {
+  display: grid;
+  grid-template-columns: 21px minmax(0,1fr);
+  gap: 7px;
+  padding: 8px 4px;
+  align-items: start;
+}
+.moveInfo + .moveInfo { border-top: 1px solid #40382f; }
+.moveInfo .sig { width: 19px; height: 19px; margin: 0; }
+.moveInfo b, .moveInfo span, .moveInfo small { display:block; line-height:1.35; white-space: normal; }
+.moveInfo b { color:#eee0c8; font: bold 15px Georgia, serif; }
+.moveInfo span { color:#d5c9b9; font-size:13px; margin-top:3px; }
+.moveInfo small { color:#ccaa70; font-size:12px; letter-spacing:0; text-transform:none; }
+.blockedMove small { color:#df8f82; }
+.guardState { color:#d1c6ac; display:flex; align-items:center; justify-content:center; gap:5px; font-size:14px; }
+#modal .moveList { grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); }
+#modal .moveInfo { border-top:0; }
+body .squadRow .duelist:has(.moveList) { display:grid; grid-template-columns:66px minmax(0,1fr); gap:12px; padding:16px; align-items:start; }
+body .squadRow .duelist .moveInfo { text-align:left; }
+
+body .squadRow .duelist > div:last-child { margin:0; max-width:none; min-width:0; }
+body .squadRow .duelist .pet { width:66px; height:72px; }
+body .duelist .moveInfo b { font-size:15px; font-weight:bold; }
+body .duelist .moveInfo { padding-inline:0; }

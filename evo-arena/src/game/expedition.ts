@@ -1,10 +1,8 @@
 function startTrip() {
   if (
     db.ended ||
-    db.pending.length ||
     db.trip ||
-    party().length !== 3 ||
-    party().some((p) => p.wounded)
+    party().length !== 3
   )
     return;
   session = db.trip = { roster: copy(party()), round: db.round, q: chapter, policy: null };
@@ -36,9 +34,14 @@ let paused = true,
   singleStep = false;
 async function launchBattle() {
   if (view !== 'road' || session.policy || busy) return;
+  session.forecast = ['guessEnd','guessFirst','guessSwitch','guessKey'].map(key=>val(key)-1);
+  if(db.history.length) db.history[0].checks=0;
   const result = planDungeon(session.roster, session.round);
   session.battles = result.battles;
   session.score = result.score;
+  session.local = result.local;
+  session.greedy = result.greedy;
+  session.greedyLoss = result.greedyLoss;
   setDuel(0);
   paused = false;
   singleStep = false;

@@ -2,133 +2,104 @@ const features = [
   'Огненная кровь',
   'Вечная мерзлота',
   'Чистая кровь',
-  'Ядовитые когти',
+  'Божественная сила',
   'Второе сердце',
-  'Накопитель',
-  'Магический барьер',
-  'Хрупкость',
-  'Слабая воля',
-  'Каменная кожа',
-  'Бестелесность',
   'Вампиризм',
   'Разрушитель',
   'Берсерк',
-  'Палач',
-  'Неотразимый',
-  'Неутомимый',
-  'Предвидение',
-  'Освободитель',
-  'Лечебный блок',
-  'Очищение',
-  'Последний рывок',
-  'Горючесть',
-  'Истощение',
-  'Проклятая кровь',
-  'Кровоточивость',
-  'Трусость',
-  'Громоотвод',
-  'Латы',
-  'Натиск',
-  'Малокровие',
-  'Обморожение',
-  'Робость',
-  'Агрессивность',
-  'Осторожность',
-  'Паника',
-  'Растерянность',
-  'Упрямство',
-  'Милосердие',
-  'Мстительность',
   'Регенерация',
-  'Контратака',
-  'Стальная воля',
-  'Ответный натиск',
-  'Отвод боли',
   'Срыв чар',
-  'Несокрушимость',
-  'Адаптация',
-  'Пробуждение',
-  'Охотник',
-  'Стеклянная пушка',
-  'Тяжёлые латы',
-  'Кровожадность',
-  'Второе дыхание',
-  'Следопыт',
-  'Охотник на хранителей',
-  'Добивание',
-  'Светобоязнь',
+  'Агрессия',
+  'Амнезия',
+  'Истощение',
   'Плохая память',
-  'Открытая рана',
+  'Нетерпеливость',
+  'Невосприимчивость',
+  'Паника',
+  'Кровоточивость',
+  'Судороги',
+  'Саморазрушение',
+  'Сломанный щит',
+  'Зависимость',
+  'Уязвимость',
+  'Боязнь смерти',
+  'Проклятая кровь',
+  'Некроз',
+  'Паралич',
+  'Разрушение тела',
+  'Обратная связь',
+  'Смертельный отсчёт',
+  'Хрустальное тело',
 ];
 const effects = [
   'Иммунитет к огню и +15% урона Звонарю пепла',
-  'Иммунитет ко льду и +15% урона Пастырю льда',
-  'Иммунитет к заражению и туману, +15% урона Змею скверны',
-  'Яд наносит 2 урона два хода. +15% урона Пожирателю звёзд',
-  '+12% здоровья',
-  '+1 сила в начале дуэли',
-  'Блок защищает от стихий',
-  '−10% HP, +20% физического урона',
-  'Обычный удар на первом ходу боя не даёт силы',
-  'Первый физический удар слабее на 70%',
+  'Иммунитет ко льду, пробитие ледяной брони и +25% урона Пастырю льда',
+  'Иммунитет к заражению, спорам и туману, +60% урона Змею скверны',
+  'Божественный щит отражает Затмение, обходит Пелену и даёт +80% урона Пожирателю звёзд даже под Безмолвием. Проявляется у потомка с Огненной кровью и Вечной мерзлотой.',
   'Переживает смертельный удар один раз',
   'Лечит на 20% своего урона',
   'Пробивает панцирь',
   'Ниже 30% HP удваивает атаку',
-  'Цель ниже 35% HP получает ×1,5',
-  'Иммунитет к отражению',
-  'После мощного удара сохраняет 1 силу',
-  'Блок отдыхает на ход меньше',
-  'Игнорирует цепи',
-  'Блок восстанавливает 4 HP',
-  'Блок снимает ожог и заражение',
-  'При HP ниже половины обычный удар даёт 2 силы',
-  'Двойной урон огня',
-  'После мощного удара пропускает ход',
-  'Не может лечиться',
-  '+30% урона от яда и ожога',
-  'Ниже 30% HP может только блокировать или лечить',
-  'Буря наносит половину урона',
-  'Пробитие наносит половину урона',
-  '+35% урона на первом ходу дуэли',
-  'При здоровье ниже половины урон падает на 40%',
-  'Двойной урон льда и три хода заморозки',
-  'Безмолвие длится четыре хода',
-  'Отказывается от обычного блока. Стена щитов остаётся.',
-  'Не применяет Кровавый обет из-за платы здоровьем.',
-  'При падении ниже половины HP пропускает следующий ход',
-  'Особый приём недоступен на первых двух ходах',
-  'Повторяет свой последний приём, пока он доступен.',
-  'Не применяет мощный удар, если у врага осталось менее 30% HP',
-  'При HP ниже половины наносит на 40% больше урона',
   'В конце каждого хода восстанавливает 5% максимума HP, если бой продолжается.',
-  'При успешном обычном блоке наносит 75% атаки до ответа врага.',
-  'Первый удар не менее чем на 8 HP наносит половину урона',
-  'После блока наносит на 40% больше урона на следующем ходу',
-  'Если есть сила, тратит 1 для снижения прямого урона на 3',
-  'Новый приказ за 1 силу раз за бой. Отменяет огонь, лёд, яд или чары противника, нанося 70% атаки.',
-  'Каждый третий ход отменяет ответ врага, кроме Передышки. Длительные эффекты сохраняются.',
-  'Повтор атаки врага два хода подряд снижает её прямой урон на 70%.',
-  'С пятого хода прямой урон увеличивается на 50%.',
-  'После победы восстанавливает 20% максимума HP перед следующим залом.',
-  '+40% атаки, −30% максимума HP.',
-  '+3 брони, −2 скорости.',
-  '+30% прямого урона. В конце каждого незавершённого хода теряет 2 HP.',
-  'При блоке с HP ниже половины получает 1 силу.',
-  'В дозоре наносит на 30% больше прямого урона.',
-  'Против хранителя +25% прямого урона, в остальных залах −15%.',
-  'В последний ход дуэли прямой урон удваивается.',
-  'В первые два хода прямой урон снижен на 35%.',
-  'Блок восстанавливается на один ход дольше.',
-  'При HP ниже половины получает на 30% больше прямого урона.',
+  'Раз за дуэль. Отменяет огонь, лёд, яд или чары противника, нанося 70% атаки.',
+  'Блок и барьер недоступны. Стена щитов остаётся.',
+  'Недоступны особый приём и Срыв чар.',
+  'Пропускает каждый четвёртый ход дуэли.',
+  'Перезарядка блока на ход дольше.',
+  'На первом ходу доступен только обычный удар.',
+  'Лечение не действует, даже при Проклятой крови.',
+  'Ниже 30% HP нельзя атаковать, включая атакующие приёмы.',
+  'После пробившей защиту атаки теряет ещё 2 HP.',
+  'Пропускает каждый третий ход дуэли.',
+  'Каждая своя атака стоит 2 HP, даже при нулевом уроне.',
+  'После блока или барьера следующий полученный удар наносит двойной урон.',
+  'За каждые два хода подряд без восстановления HP теряет 15% максимума.',
+  'Первый пропущенный удар наносит двойной урон.',
+  'Ниже 50% HP недоступны блок и особые приёмы.',
+  'Лечение наносит урон, даже при полном здоровье.',
+  'В конце каждого хода теряет 10% максимума HP.',
+  'Пропускает каждый второй ход дуэли.',
+  'Вдвое меньше максимальных HP. Потомству передаётся исходное значение.',
+  'Теряет 50% урона, фактически нанесённого врагу.',
+  'Погибает в конце пятого хода, даже при добивании врага. Второе сердце не спасает.',
+  'Получает двойной урон от всех прямых атак.',
 ];
-const flaw = (i) => i >= 57 || i === 7 || i === 8 || (i >= 22 && i <= 26) || (i >= 30 && i <= 38);
-const dominant = (i) => !flaw(i) && ![4, 10, 16, 19, 21, 42, 45, 46, 49, 56].includes(i);
+// Порядок локусов хранится в сохранении. По семь дефектов каждой степени.
+enum Defect {
+  Aggression = 10,
+  Amnesia = 11,
+  Exhaustion = 12,
+  Memory = 13,
+  Impatience = 14,
+  Unhealable = 15,
+  Panic = 16,
+  Bleed = 17,
+  Spasm = 18,
+  SelfHarm = 19,
+  BrokenShield = 20,
+  Dependency = 21,
+  Vulnerable = 22,
+  Fear = 23,
+  Cursed = 24,
+  Necrosis = 25,
+  Paralysis = 26,
+  Fragile = 27,
+  Feedback = 28,
+  Deadline = 29,
+  Glass = 30,
+}
+const severity = (g:number) => Math.floor((g-10)/7);
+const defectLabels = ['Незначительный','Серьёзный','Критический'];
+const defectColors = ['#e1c36d','#ee9758','#f26c77'];
+const DIVINE = 3;
+const flaw = (i: number) => i >= 10;
+const dominant = (i: number) => !flaw(i) && i !== 4 && i !== 9;
 const expressed = (p, i) => p.dna[i] >= (dominant(i) ? 1 : 2);
 function active(p: Creature, i: number) {
   if (!expressed(p, i)) return false;
   if (flaw(i)) return true;
   // Лимит ограничивает проявление, но не передачу скрытых копий.
+  if (p.selected?.length) return p.selected.includes(i);
   let n = 0;
   for (let k = 0; k < i; k++) if (!flaw(k) && expressed(p, k)) n++;
   return n < potential(p.gen);
@@ -138,37 +109,14 @@ const skill = (p: Creature) => p.skill ?? p.n % 3;
 const emptyDNA = () => Array(features.length).fill(0);
 
 // Бюджет наследуемых чисел. Временные усиления и эффекты ДНК в него не входят.
-const statBudget = (v: number[]) => v[0] / 3 + v[1] + v[2] + 2 * v[3];
-const generationCap = (gen: number) => [30, 35, 39, 42, 44, 45][Math.min(5, gen)];
-const foundation: number[][] = [];
-for (let hp = 18; hp <= 39; hp += 3)
-  for (let attack = 5; attack <= 12; attack++)
-    for (let speed = 3; speed <= 10; speed++) {
-      const armor = (30 - hp / 3 - attack - speed) / 2;
-      if (Number.isInteger(armor) && armor >= 1 && armor <= 5)
-        foundation.push([hp, attack, speed, armor]);
-    }
-// Разложение по целым очкам с учётом двойной стоимости брони.
-// Выбираем самое близкое к пропорциям распределение при точной сумме.
+const statBudget = ([hp,attack]: number[]) => hp + 2 * attack;
+const generationCap = (gen: number) => [26,30,33,36,38,39][Math.min(5,gen)];
+const foundation = Array.from({length:6}, (_,i) => [20-2*i,3+i]);
 function distributeStats(raw: number[], budget: number) {
-  const units = [raw[0] / 3, raw[1], raw[2], raw[3] * 2];
-  const target = units.map((v) => (v * budget) / sum(units));
-  let best: number[] = [],
-    error = Infinity;
-  for (let armor = 2; armor <= budget - 3; armor += 2) {
-    const fit = [1, 1, 1, armor];
-    for (let left = budget - armor - 3; left > 0; left--) {
-      let i = 0;
-      for (let j = 1; j < 3; j++) if (target[j] - fit[j] > target[i] - fit[i]) i = j;
-      fit[i]++;
-    }
-    const score = sum(fit.map((v, i) => (v - target[i]) ** 2));
-    if (score < error) {
-      error = score;
-      best = [fit[0] * 3, fit[1], fit[2], armor / 2];
-    }
-  }
-  return best;
+  // Округляем только атаку. Остаток отдаём здоровью, сохраняя точный бюджет.
+  const attack = Math.max(1, Math.min(Math.floor((budget-1)/2),
+    Math.round(raw[1]*budget/statBudget(raw))));
+  return [budget-2*attack,attack];
 }
 function inheritedStats(pair: Creature[], rule: number) {
   return maskFor(rule).map((k, j) => pair[k].g[j]);
@@ -186,22 +134,10 @@ function partners(p: Creature): Creature[] {
 }
 function applyStats(p: Creature) {
   p.v = p.g.slice();
-  if (active(p, 50)) p.v[1] = Math.round(p.v[1] * 1.4);
-  if (active(p, 51)) {
-    p.v[3] += 3;
-    p.v[2] = Math.max(1, p.v[2] - 2);
-  }
-  p.v[0] = Math.ceil(
-    p.g[0] * (active(p, 4) ? 1.12 : 1) * (active(p, 7) ? 0.9 : 1) * (active(p, 50) ? 0.7 : 1),
-  );
+  if (active(p, Defect.Fragile)) p.v[0] = Math.ceil(p.g[0]/2);
 }
-const schemes = ['По половине', 'Через один ген', 'Крайние гены'];
-const maskFor = (i) =>
-  [
-    [0, 0, 1, 1],
-    [0, 1, 0, 1],
-    [0, 1, 1, 0],
-  ][i % 3].map((k) => (i >= 3 ? 1 - k : k));
+const schemes = ['HP от А · атака от Б','HP от Б · атака от А'];
+const maskFor = (rule: number) => rule === 0 ? [0,1] : [1,0];
 function creature(n, g, dna, role: number, gen = 0): Creature {
   if (!classes[role]) throw new Error('Неизвестный приём');
   const p: Creature = {
@@ -240,12 +176,12 @@ function retiring(pair: Creature[]) {
   return pair.filter((p) => p.breeds === 1);
 }
 function pairProblem(pair: Creature[]) {
-  if (!validPair(pair) || pair.some((p) => p.wounded || !(p.breeds > 0)))
-    return 'Нужны два здоровых бойца.';
+  if (!validPair(pair) || pair.some((p) => !(p.breeds > 0)))
+    return 'Нужны два бойца.';
+  if (!db.round) return 'Селекция откроется после Ворот изгнанных.';
   if (db.essence < 1) return 'Закончилась эссенция крови.';
-  if (db.pending.length) return 'Освободи место в ковене.';
   if (ready().length + 1 - retiring(pair).length < 3)
-    return 'После скрещивания нужно сохранить трёх здоровых бойцов.';
+    return 'После скрещивания нужно сохранить трёх бойцов.';
   return '';
 }
 function weighted(weights) {
@@ -253,6 +189,18 @@ function weighted(weights) {
   return weights.findIndex((v) => (roll -= v) < 0);
 }
 const defectGenes = features.map((_, j) => j).filter(flaw);
+// Один бросок на весь геном. Мутация проявляется сразу, а в следующем
+// поколении каждая копия снова наследуется по обычным правилам.
+function mutateTrait(dna:number[], roll = rnd(100)): number[] {
+  if (roll < 90) return [];
+  const level = roll < 95 ? 0 : roll < 97 ? 1 : roll < 98 ? 2 : -1;
+  const pool = (level < 0 ? ordinaryGenes : defectGenes.filter(g => severity(g) === level))
+    .filter(g => dna[g] < (dominant(g) ? 1 : 2));
+  if (!pool.length) return [];
+  const g = pickOne(pool);
+  dna[g] = dominant(g) ? 1 : 2;
+  return [g];
+}
 function offspring(pair: Creature[], rule: number) {
   if (pair.length !== 2 || !compatible(pair[0], pair[1])) throw new Error('Нужны два разных бойца');
   const source = rnd(2),
@@ -261,12 +209,12 @@ function offspring(pair: Creature[], rule: number) {
   const raw = inheritedStats(pair, rule),
     gen = 1 + Math.max(...pair.map((p) => p.gen));
   const growth = 5 + rnd(6),
-    axis = rnd(4),
+    axis = rnd(2),
     rate = [-15, -5, 0][weighted([10, 15, 75])];
   // Прирост применяется к общей сумме. Отдельная мутация может снизить один ген.
   const changed = raw.slice();
   if (rate) {
-    const step = axis === 0 ? 3 : 1;
+    const step = 1;
     changed[axis] = Math.max(
       step,
       raw[axis] - step * Math.max(1, Math.round((raw[axis] * -rate) / 100 / step)),
@@ -276,24 +224,26 @@ function offspring(pair: Creature[], rule: number) {
   const g = distributeStats(changed, Math.min(generationCap(gen), beforeCap));
   // Две копии в каждом локусе. Каждая родительская гамета передаёт одну.
   const inherited = features.map((_, i) => pair.map((x) => +(rnd(2) < x.dna[i])));
-  const mutations: number[] = [];
-  const dna = inherited.map((bits, i) => {
-    const a = bits.slice();
-    if (rnd(100) < 3) {
-      mutations.push(i);
-      a[rnd(2)] ^= 1;
-    }
-    return sum(a);
-  });
+  const dna = inherited.map(bits => sum(bits));
+  const mutations = mutateTrait(dna);
+  // Сочетание стихий открывает наследуемую силу. Случайно она не выпадает.
+  const awakened = !!(dna[0] && dna[1] && !dna[DIVINE]);
+  if (awakened) dna[DIVINE] = 1;
   const kin = relation(pair[0], pair[1]),
     risk = kin.risk;
   const defects: number[] = [];
   if (rnd(100) < risk) {
-    const pool = defectGenes.slice();
-    const i = pool.splice(rnd(pool.length), 1)[0];
-    defects.push(i);
-    if (risk >= 50 && rnd(2)) defects.push(pool[rnd(pool.length)]);
-    defects.forEach((j) => (dna[j] = 2));
+    // Сначала проявляем скрытые семейные дефекты, затем возможны новые.
+    const pool = defectGenes.filter(g => dna[g] < 2);
+    const count = risk >= 50 && rnd(2) ? 2 : 1;
+    while (pool.length && defects.length < count) {
+      const carriers = pool.filter(g => dna[g] === 1);
+      const family = pool.filter(g => pair.some(p => p.dna[g]));
+      const g = pickOne(carriers.length ? carriers : family.length ? family : pool);
+      pool.splice(pool.indexOf(g),1);
+      defects.push(g);
+      dna[g] = 2;
+    }
   }
   const x = creature(pair[rnd(2)].n, g, dna, role, gen);
   x.family = [
@@ -309,22 +259,11 @@ function offspring(pair: Creature[], rule: number) {
     changed,
     axis,
     rate,
+    awakened,
     mutations,
     inherited,
     defects,
     kin,
   };
   return x;
-}
-
-// Модификаторы правил дуэли не меняют функцию ценности и поиск Беллмана.
-function inheritedDamage(has: (g: number) => boolean, turn: number, e: Encounter) {
-  let factor = 1;
-  if (has(48) && turn >= 4) factor *= 1.5;
-  if (has(52)) factor *= 1.3;
-  if (has(54) && e.pattern.length === 5) factor *= 1.3;
-  if (has(55)) factor *= e.boss ? 1.25 : 0.85;
-  if (has(56) && turn === e.pattern.length - 1) factor *= 2;
-  if (has(57) && turn < 2) factor *= 0.65;
-  return factor;
 }

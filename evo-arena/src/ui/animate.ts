@@ -11,12 +11,12 @@ function specialCast(p, s, a) {
   if (role === 0) banner(document.querySelector('.arena .fighter:last-child'), labels[role]);
   else
     s.hp.forEach((v, j) => {
-      if (!v || (active(p, 36) && j !== unit)) return;
+      if (!v) return;
       const gain = a.firstHp[j] - v;
       const text = gain
-        ? '+' + gain + ' HP'
+        ? (gain>0?'+':'') + gain + ' HP'
         : role === 1
-          ? active(session.team[j], 24) && !s.mute[j]
+          ? s.spores[j] || active(session.team[j], Defect.Unhealable)
             ? 'Нет лечения'
             : 'Полное HP'
           : labels[role];
@@ -101,25 +101,25 @@ async function playTurn(i: number) {
   app.setAttribute('aria-busy', 'true');
 
   try {
-    const fee = a.fee || 0,
-      life = a.firstHp[u];
-
-    title(names[p.n] + ' · Беллман', a.counter ? 'Контратака' : actionName(p, action));
+    const life = a.firstHp[u];
+    title(names[p.n] + ' · Беллман', action===4 ? 'Пропуск · '+model.reason(s,u,0) : actionName(p, action));
     if (action === 3) specialCast(p, s, a);
     if (action === 5)
       right.insertAdjacentHTML(
         'beforeend',
         `<span class="casting spell2">${icon('bolt')}<b>Срыв чар</b></span>`,
       );
-    if (action !== 3 || skill(p) !== 1) left.classList.add('cast', 'cast' + (action === 1 ? 2 : 1));
+    if (action !== 4 && (action !== 3 || skill(p) !== 1)) left.classList.add('cast', 'cast' + (action === 1 ? 2 : 1));
     await beat(450);
     if (view !== 'road' || room() !== s) return;
     if (a.hit)
-      impact(right, Math.max(0, foeBefore.hp - a.hit), foeBefore.max, '−' + a.hit, 'wound');
+      impact(right, Math.max(0, foeBefore.hp - a.hit), foeBefore.max, '−' + a.hit + (a.absorbed ? ' · Пелена −'+a.absorbed : ''), 'wound');
     if (life > s.hp[u]) impact(left, life, p.v[0], '+' + (life - s.hp[u]), 'safe');
-    if (fee) impact(left, life, p.v[0], '−' + fee, 'price');
+    if (life < s.hp[u]) impact(left, life, p.v[0], '−' + (s.hp[u]-life), 'wound');
     if (!x.foe || !life) {
-      title('Бой окончен', 'Победа');
+      if (x.hp[u] < life) impact(left,x.hp[u],p.v[0],'−'+(life-x.hp[u]),'wound');
+      if (!x.hp[u]) left.classList.add('fallen');
+      title('Бой окончен', x.hp.some(Boolean) && !x.foe ? 'Победа' : 'Поражение');
       if (!x.foe) right.classList.add('fallen');
       await beat(950);
       if (view !== 'road' || room() !== s) return;
@@ -130,7 +130,7 @@ async function playTurn(i: number) {
       right.classList.remove('wound');
       left.classList.remove('cast', 'cast' + (action === 1 ? 2 : 1));
       arena.classList.add('enemyTurn');
-      const recovered = kind === 15 ? x.foe - (s.foe - a.hit) : 0;
+      const recovered = x.foe - (s.foe - a.hit);
       const blocked = a.block || a.immune;
       title(
         'Ход противника',
@@ -140,8 +140,8 @@ async function playTurn(i: number) {
           : blocked
             ? 'Защита'
             : kind === 15
-              ? '+' + recovered + ' HP'
-              : 'Урон до защиты · ' + model.base(s.turn),
+              ? '+' + recovered + (a.drain ? ' HP · Туман' : ' HP')
+              : 'Урон до защиты · ' + strikeLabel(kind,model.base(s.turn)),
       );
       if (!a.cancelled && kind !== 15 && kind !== 6) {
         right.style.setProperty(
@@ -153,7 +153,7 @@ async function playTurn(i: number) {
       if (blocked) left.insertAdjacentHTML('beforeend', '<div class="ward">' + glyph(2) + '</div>');
       await beat(kind === 15 ? 470 : 720);
       if (view !== 'road' || room() !== s) return;
-      if (recovered > 0) impact(right, x.foe, f.hp, '+' + recovered + ' HP', 'safe');
+      if (recovered > 0) impact(right, x.foe, f.hp, '+' + recovered + (a.drain ? ' HP · Туман' : ' HP'), 'safe');
       for (let j = 0; j < x.hp.length; j++)
         if (j !== u && (a.firstHp[j] !== x.hp[j] || a.target === j)) {
           const delta = x.hp[j] - a.firstHp[j];

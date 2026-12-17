@@ -1,43 +1,40 @@
-const rewards = [2, 3, 4],
-  phases = ['Дозор', 'Элита', 'Хранитель'];
+const phases = ['Дозор', 'Элита', 'Хранитель'];
 const pickOne = <T>(a: T[]): T => a[rnd(a.length)];
 const goodGenes = features.map((_, j) => j).filter((j) => !flaw(j));
-const carriers = features.map((_, j) => j).filter((j) => !dominant(j));
-function founder(role: number, gene: number, safe = false) {
-  const dna = emptyDNA();
-  dna[gene] = 2;
-  for (let j = 0; j < 3; j++) {
-    const k = pickOne(carriers);
-    if (!dna[k]) dna[k] = 1;
-  }
-  if (!safe && rnd(4) === 0) dna[pickOne(defectGenes)] = 2;
-  return creature(pickOne(formsPool), pickOne(foundation).slice(), dna, role);
+// Облик, HP, атака, особый приём, преимущество и скрытый дефект.
+const startingLineup = [
+  [0,20,3,2,8,-1],
+  [1,18,4,0,0,12],
+  [2,14,6,0,7,-1],
+  [10,16,5,1,5,12],
+  [11,12,7,0,1,18],
+];
+function startingFive() {
+  return startingLineup.map(([n,hp,attack,role,gene,defect])=>{
+    const dna=emptyDNA();
+    dna[gene]=2;
+    if(defect>=0) dna[defect]=1;
+    return creature(n,[hp,attack],dna,role);
+  });
 }
-function reinforcements(round: number, count: number, emergency = false) {
-  const q = Math.min(3, Math.floor((round + (emergency ? 0 : 1)) / 3));
-  // Среди прибывших всегда есть носитель, полезный в ближайшем районе.
-  const pools = [
-    [0, 9, 43],
-    [1, 16, 45],
-    [2, 11, 20],
-    [3, 12, 14],
-  ];
-
-  return Array.from({ length: count }, (_, i) =>
-    founder(
-      rnd(3),
-      !i
-        ? q === 3
-          ? [12, 3, 14][round % 3]
-          : q === 1
-            ? 1
-            : q === 2
-              ? 2
-              : pickOne(pools[q])
-        : pickOne(goodGenes),
-      !i,
-    ),
-  );
+const ordinaryGenes = goodGenes.filter(g=>g!==DIVINE);
+function founder(role:number, gene:number, safe=false) {
+  const dna=emptyDNA();
+  if (!ordinaryGenes.includes(gene)) throw Error('Недопустимый ген основателя');
+  dna[gene]=2;
+  if (!safe && rnd(4)===0) dna[pickOne(defectGenes)]=1;
+  return creature(pickOne(formsPool),pickOne(foundation).slice(),dna,role);
+}
+function recruits(next:number) {
+  // Две гарантированные стихии перед финалом оставляют путь к пробуждению
+  // даже после утраты обеих стартовых линий.
+  const genes = [[1,6], [2,4], [0,1]][next-1];
+  return [...genes,pickOne(ordinaryGenes)].map((g,i)=>founder([2,0,1][i],g));
+}
+function* triples(list: Creature[]) {
+  for (let i=0; i<list.length-2; i++)
+    for (let j=i+1; j<list.length-1; j++)
+      for (let k=j+1; k<list.length; k++) yield [list[i],list[j],list[k]];
 }
 function enemyAt(round: number) {
   const e = encounter(Math.floor(round / 3), ['fight', 'elite', 'boss'][round % 3]);
@@ -47,14 +44,14 @@ function threat(e: Encounter) {
   return [
     e.binding ? 'Выход заперт, пока у врага больше 60% HP.' : '',
     e.frost
-      ? 'Ледяная стена ослабляет прямые удары на 52%. Носители Исцеления или Вечной мерзлоты пробивают её.'
+      ? 'Ледяная броня поглощает 90% урона. Вечная мерзлота обходит её, защищает от льда и усиливает удары на 25%.'
       : '',
-    e.miasma ? 'Туман отнимает у всех по 3 HP между ходами. Чистая кровь даёт иммунитет.' : '',
+    e.miasma ? 'Туман восстанавливает Змею до 38 HP за ход и отнимает 3 HP между ходами. Чистая кровь останавливает оба эффекта и усиливает удары на 60%.' : '',
     e.veil
-      ? 'Пелена снижает прямой урон на 45%. Её пробивают Разрушитель и Сквозной выстрел. После Исцеления или Стены щитов Пелена рушится, последующие удары получают +20%.'
+      ? 'Пелена поглощает до 34 урона за удар, оставляя минимум 1. Божественная сила даёт щит от Затмения, обходит Пелену и усиливает атаки на 80% даже под Безмолвием.'
       : '',
     [
-      'Броня смягчает физические атаки. Огонь оставляет ожог.',
+      'Блок отменяет физический удар. Ожог можно снять Исцелением.',
       'Заморозка лишает бойца двух ходов. Цепи запрещают блок и отход на один ход.',
       'Яд наносит отложенный урон. Вампиризм лечит врага.',
       'Береги способности от Безмолвия и учитывай отражение урона.',
@@ -69,36 +66,33 @@ function resolveBattle(t) {
   t.resolved = true;
   const win = t.type === 'Победа',
     defeat = t.type === 'Поражение';
-  const lost = win ? 0 : defeat ? 2 : 1;
-  db.resolve = Math.max(0, db.resolve - lost);
-  const injuries = t.team.filter((_, i) => !t.hp[i]).map((p) => p.uid);
-  for (const p of db.list) p.wounded = injuries.includes(p.uid);
-  db.squad = db.squad.filter((uid) => !injuries.includes(uid));
+  const lost = win || t.round === 0 ? 0 : defeat ? 2 : 1;
+  const before = db.resolve;
+  db.resolve = Math.min(3, Math.max(0, before + (win ? 1 : -lost)));
+  t.resolveChange = db.resolve - before;
+  t.checks = t.round === 0 ? -1 : 3;
+  t.experiments = [];
+  if (db.history.length) db.history[0].checks = 0;
   t.essenceGain = win ? [4, 5, 6, 0][t.round / 3] : 0;
   db.essence += t.essenceGain;
   if (win) db.round += 3;
   db.ended = db.round === 12 ? 'Четыре колокола разбиты' : !db.resolve ? 'Ковен распался' : '';
-  const reward = db.ended ? 0 : Math.max(2, 3 - ready().length);
-  t.loot = win
-    ? rewards.flatMap((n, j) => reinforcements(t.round + j, n))
-    : reinforcements(t.round, reward, true);
-  t.injuries = injuries;
+  t.loot = win && !db.ended ? recruits(db.round / 3) : [];
   t.cost = lost;
   t.remaining = db.resolve;
   t.ending = db.ended;
   db.list.push(...copy(t.loot));
-  if (db.list.length > limit) db.pending = t.loot.map((p) => p.uid);
   db.history.unshift(t);
   db.report = true;
   db.trip = null;
   chapter = Math.min(3, Math.floor(db.round / 3));
 }
 function dismiss(uid) {
-  if (!db.pending.length || db.list.length <= limit || !findPet(uid)) return;
+  if (!db.round || db.trip || db.ended || stage || !findPet(uid)) return;
   const p = findPet(uid);
-  if (!p.wounded && ready().length <= 3) return note('Нужны три здоровых бойца.');
+  if (ready().length <= 3) return note('Нужны три бойца.');
   const rare = features.filter(
-    (_, j) => p.dna[j] && !flaw(j) && !db.list.some((x) => x !== p && x.dna[j]),
+    (_, j) => p.dna[j] && !db.list.some((x) => x !== p && x.dna[j]),
   );
   if (
     !confirm(
@@ -109,8 +103,8 @@ function dismiss(uid) {
     )
   )
     return;
+  parents = parents.filter(id => id !== uid);
   db.list = db.list.filter((x) => x !== p);
   db.squad = db.squad.filter((id) => id !== uid);
-  if (db.list.length === limit) db.pending = [];
   render();
 }

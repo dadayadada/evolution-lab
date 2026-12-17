@@ -1,7 +1,7 @@
 function render() {
   closePop();
   id('hint').hidden = true;
-  const locked = view === 'road' || db.intro || db.pending.length > 0;
+  const locked = view === 'road' || db.intro;
   id('tabs').innerHTML = locked
     ? ''
     : [
@@ -15,7 +15,7 @@ function render() {
             k,
             n,
             view === k || (view === 'prepare' && k === 'home') ? 'on' : '',
-            k === 'coven' && !!db.ended,
+            k === 'coven' && (!!db.ended || !db.round),
           ),
         )
         .join('');
@@ -25,7 +25,7 @@ function render() {
   id('reset').hidden = view === 'road' || db.intro;
   id('app').innerHTML = db.intro
     ? opening()
-    : { home, prepare, population, coven, road, report, history: historyView, journal, overflow }[
+    : { home, prepare, population, coven, road, report, history: historyView, journal }[
         view
       ]();
   save();
@@ -33,8 +33,7 @@ function render() {
 function nav(k) {
   if (db.trip && k !== 'road') return;
   if (k !== 'report') db.report = false;
-  if (db.pending.length && k !== 'report') k = 'overflow';
-  if (k === 'coven' && db.ended) k = 'home';
+  if (k === 'coven' && (db.ended || !db.round)) k = 'home';
   view = k;
   parents = [];
   scheme = stage = 0;
@@ -64,6 +63,8 @@ document.addEventListener('click', (ev) => {
       return nav('home');
     case 'help':
       return popup(lessonText());
+    case 'scout':
+      return scout(i);
     case 'prepare':
     case 'population':
     case 'home':
@@ -77,7 +78,7 @@ document.addEventListener('click', (ev) => {
       );
     case 'parent': {
       const p = findPet(i);
-      if (!p || p.wounded || !db.essence || !p.breeds) return;
+      if (!p || !db.essence || !p.breeds) return;
       if (parents.includes(i)) parents = [];
       else if (!parents.length || compatible(p, findPet(parents[0]))) parents.push(i);
       if (parents.length === 2) {
@@ -99,9 +100,6 @@ document.addEventListener('click', (ev) => {
     case 'scheme':
       scheme = i;
       break;
-    case 'swap':
-      parents.reverse();
-      break;
     case 'risks':
       stage = 2;
       window.scrollTo(0, 0);
@@ -118,10 +116,11 @@ document.addEventListener('click', (ev) => {
       return selectMember(i);
     case 'dismiss':
       dismiss(i);
-      if (!db.pending.length) nav('home');
       return;
     case 'codex':
       return combatCodex();
+    case 'trait':
+      return chooseTrait(i, Number(b.dataset.do.split(':')[2]));
     case 'inspect':
       return inspectPet(i);
     case 'plan':
@@ -134,7 +133,7 @@ document.addEventListener('click', (ev) => {
       session = db.history[i];
       return nav('report');
     case 'probeGene':
-      return probeGene(i);
+      return probeGene();
     case 'simulate':
       return simulate();
     default:

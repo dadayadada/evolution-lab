@@ -1,5 +1,5 @@
 // Общий для всех отрядов устав. Учитываем потери именно в текущем бою.
-// Доля здоровья добавляет до 90 баллов, запас силы при победе — ещё до двух.
+// Доля здоровья добавляет до 90 баллов.
 const RETREAT = -2;
 const victoryBase = [1000, 750, 400],
   retreatBase = [500, 250, 100];
@@ -25,7 +25,7 @@ function planBattle(
     const base = (escape ? retreatBase : victoryBase)[losses];
     const score = future
       ? future(end.hp[0], escape)
-      : base + Math.round((90 * sum(end.hp)) / capacity) + (escape ? 0 : end.power);
+      : base + Math.round((90 * sum(end.hp)) / capacity);
     return { score, end, code: escape ? RETREAT : -1, classic };
   }
   function better(a: Branch, b: Branch) {
@@ -58,7 +58,6 @@ function planBattle(
   const compact = (b: Branch) => ({
     score: b.score,
     hp: b.end.hp,
-    power: b.end.power,
     turn: b.end.turn,
     outcome: b.score < 0 ? 'Поражение' : b.end.foe ? 'Отступление' : 'Победа',
   });

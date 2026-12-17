@@ -29,10 +29,7 @@ function breed() {
   pair.forEach((p) => p.breeds--);
   db.list = db.list.filter((p) => !removed.has(p.uid));
   db.list.push(child);
-  if (db.list.length > limit) {
-    db.pending = [child.uid];
-    view = 'overflow';
-  }
+  if (db.history.length) db.history[0].checks = 0;
   db.journal.unshift(record);
   stage = scheme = 0;
   parents = [];
@@ -40,13 +37,15 @@ function breed() {
   render();
   window.scrollTo(0, 0);
   popup(`<div class="birth">${pet(child.n)}<h2>${identity(child)} · ${generationLabel(child.gen)}</h2>${classLabel(child, true)}${stats(child)}</div>
- ${abilityRows(child)}${birthDetails(record)}${btn('prepare', db.pending.length ? 'Освободить место' : 'К отряду →', 'gold')}${btn('journal', 'Журнал отбора')}`);
+ ${abilityRows(child)}${birthDetails(record)}${btn('prepare', 'К отряду →', 'gold')}${btn('journal', 'Журнал отбора')}`);
 }
 function birthDetails(r) {
   const { pair, child: p, lost } = r,
     o = p.origin;
   return `<p>А · ${identity(pair[0])}　 Б · ${identity(pair[1])}　 Родство · ${o.kin?.label ? o.kin.label + ' · риск ' + o.kin.risk + '%' : Math.round(100 * o.kin) + '%'}</p>${r.leaving ? `<p>${r.leaving.length ? 'Покинули ковен · ' + r.leaving.join(', ') : 'Оба родителя остались'} · Эссенция −1, остаток ${r.essence}</p>` : ''}
+ ${o.awakened?msg('Пробудилась Божественная сила. Выбери её в геноме перед походом против Пожирателя звёзд.') : ''}
  ${o.growth ? `<div class="geneBudget"><b>Потенциал · ${statBudget(o.raw)} → ${statBudget(p.g)} / ${generationCap(p.gen)}</b><br>${o.rate ? traits[o.axis] + ' ' + o.rate + '%' : 'Без числовой мутации'} · Прирост +${o.growth}%${o.beforeCap > generationCap(p.gen) ? ' · До ограничения ' + o.beforeCap : ''}<br>${skillName(p)} · от родителя ${o.source ? 'Б' : 'А'}</div>` : ''}
+ ${defectGenes.filter(j=>active(p,j)).map(j=>msg(defectLabels[severity(j)]+' · '+features[j]+' — '+effects[j])).join('')}
  <p>Скрытые признаки · ${hiddenList(p)}</p>
  ${lost.length ? msg('Утрачены последние копии в ковене · ' + lost.map((j) => features[j]).join(', ')) : ''}
  ${table(
@@ -59,9 +58,9 @@ function birthDetails(r) {
      p.dna[j] || pair.some((a) => a.dna[j])
        ? [
            [
-             f,
+             badge(j,!active(p,j)),
              o.inherited[j].join(' + '),
-             o.defects.includes(j)
+             o.awakened && j === DIVINE ? 'Сочетание стихий' : o.defects.includes(j)
                ? 'Родство'
                : o.mutations.includes(j)
                  ? 'Мутация'
