@@ -126,7 +126,10 @@ function battle(){
  return `${battlefield(us,them)}
  ${pause?`<section class="choice"><h2>Разрушить мост?</h2><p>После разведки потерь нет. Если разрушить мост, снабжение врага упадёт с 10 до 9. Беллман заново выберет бойцов из всего резерва. Изменятся и стихийные бонусы.</p>${ring()}
  <div class="buttons">${btn('resolve:10','Сохранить мост · 10','teal')}${btn('resolve:9','Разрушить мост · 9','primary')}</div>
- <div class="reserves">${enemy.map(p=>'<span>'+gene(p.gene,true)+nameOf(p)+icon('bag')+p.w+icon('blade')+p.power+'</span>').join('')}</div></section>`:done?analysisPanel(us,them):`<div class="choice transport"><label>${db.phase==='scout'?'Разведка · без потерь':'Решающий бой · вклад в силу отряда'}</label><h2 id="caption">Отряды сходятся на мосту</h2><div class="track"><div id="clock"></div></div><div class="buttons">${btn('stop','Ⅱ Пауза')}${btn('rate','×'+rate)}${btn('skip','Пропустить '+icon('arrow'))}</div></div>`}`;
+ <div class="reserves">
+ <div class="reserveHead"><b>Резерв врага</b> Отметь бойцов для расчёта после диверсии <output id="estimate" aria-live="polite">Вес 0 / 9 · Сила 0</output></div>
+ ${enemy.map(p=>`<button data-k="estimate:${p.id}" aria-pressed="false">${portrait(p)}<div><b>${nameOf(p)}</b>${gene(p.gene)}<small>Вес ${p.w} · Сила ${p.power}</small></div></button>`).join('')}
+ </div></section>`:done?analysisPanel(us,them):`<div class="choice transport"><label>${db.phase==='scout'?'Разведка · без потерь':'Решающий бой · вклад в силу отряда'}</label><h2 id="caption">Отряды сходятся на мосту</h2><div class="track"><div id="clock"></div></div><div class="buttons">${btn('stop','Ⅱ Пауза')}${btn('rate','×'+rate)}${btn('skip','Пропустить '+icon('arrow'))}</div></div>`}`;
 }
 function analysisPanel(us:Beast[],them:Beast[]){
  const first=bellman(enemy,10).team,alt=bellman(enemy,db.limit===10?9:10).team;
@@ -163,6 +166,7 @@ function welcome(){
  </section>`;
 }
 function render(){
+ arenaObserver?.disconnect();
  document.body.classList.remove('welcome');
  hideTip();cancelAnimationFrame(sceneFrame);
  const gathering=!db.deployed&&(db.phase==='scout'||db.phase==='reform');
@@ -184,6 +188,14 @@ function gameClick(e:MouseEvent){
  if(!button||button.disabled)return;
  e.preventDefault();
  const [k,arg,arg2]=button.dataset.k.split(':'),i=Number(arg),j=Number(arg2);
+ if(k==='estimate'&&db.phase==='pause'){
+   button.setAttribute('aria-pressed',String(button.getAttribute('aria-pressed')!=='true'));
+   const selected=enemy.filter(p=>document.querySelector('[data-k="estimate:'+p.id+'"][aria-pressed="true"]'));
+   const w=mass(selected);
+   $('estimate').textContent='Вес '+w+' / 9 · Сила '+strength(selected)+(w>9?' · Перевес на '+(w-9):'');
+   $('estimate').classList.toggle('over',w>9);
+   return;
+ }
  if(k==='enter'){window.scrollTo(0,0);return render()}
  if(k==='close')return modal.close();
  if(k==='reset')return pop('<h2>Начать заново?</h2><p>Потомки и состав этой попытки будут сброшены.</p>'+btn('close','Отмена')+btn('confirm','Начать заново','primary'));
