@@ -1,3278 +1,1335 @@
-"use strict";
-const saveKey = 'lastBellFive1', rooms = ['Ворота', 'Костёр', 'Темница', 'Алтарь', 'Бастион', 'Колокольня'];
-function btn(key, text, cl = '', off = false) {
-    return `<button data-do="${key}" class="${cl}" ${off ? 'disabled' : ''}>${text}</button>`;
+// Стихия i имеет преимущество против (i + 1) mod 4.
+const elements = ['Огонь', 'Кислота', 'Камень', 'Вода'];
+const species = ['Волк', 'Медведь', 'Лиса', 'Орёл', 'Змея', 'Паук', 'Рысь', 'Филин'];
+const colors = ['#ff946b', '#b6d870', '#eac285', '#78c5ee'];
+const LIMIT = 10;
+const weight = (p, k) => Math.max(1, Math.round(p / (10 * k)));
+function beast(id, kind, gene, hidden, hp, atk, k, parents = [], gen = 0) {
+    const power = hp + 2 * atk;
+    return { id, kind, gene, hidden, power, w: weight(power, k), k, hp, atk, parents, gen, uses: 2 };
 }
-function table(headers, rows) {
-    return `<table><thead><tr>${headers.map((x) => '<th>' + x + '</th>').join('')}</tr></thead><tbody>${rows.map((r) => '<tr>' + r.map((x) => '<td>' + x + '</td>').join('') + '</tr>').join('')}</tbody></table>`;
-}
-const msg = (s) => '<div class="notice">' + s + '</div>';
-function pick(key, list, ix = 0) {
-    return `<select id="${key}">${list.map((x, i) => `<option value="${i}" ${ix === i ? 'selected' : ''}>${x}</option>`).join('')}</select>`;
-}
-function val(key) {
-    return +id(key).value;
-}
-function popup(s) {
-    id('body').innerHTML = s;
-    if (!id('modal').open)
-        id('modal').showModal();
-    id('modal').scrollTop = 0;
-}
-function closePop() {
-    id('modal').close();
-}
-function note(s) {
-    id('toast').textContent = s;
-    clearTimeout(timer);
-    timer = setTimeout(() => (id('toast').textContent = ''), 4500);
-}
-let timer;
-const copy = (x) => JSON.parse(JSON.stringify(x));
-const forms = ['Страж', 'Гончая', 'Оракул', 'Паук', 'Ворон', 'Удав', 'Леший', 'Нетопырь', 'Призрак'];
-const names = [
-    'Безликий',
-    'Костегрыз',
-    'Жнец',
-    'Могильник',
-    'Вран',
-    'Кольцепрах',
-    'Корневик',
-    'Ночница',
-    'Саван',
-    'Клятвенный',
-    'Пепельник',
-    'Отверженный',
-    'Костопряд',
-    'Падальщик',
-    'Полоз',
-    'Бурелом',
-    'Кровокрыл',
-    'Потерянный',
-    'Надзиратель',
-    'Трупоед',
-    'Еретик',
-    'Многоглаз',
-    'Пеплоклюв',
-    'Уроборос',
-    'Суховей',
-    'Гаргулья',
-    'Тишина',
-    'Дозорный',
-    'Пёс бездны',
-    'Слепец',
-    'Матка',
-    'Птица бед',
-    'Линялый',
-    'Старый вяз',
-    'Ночной вой',
-    'Реквием',
-    'Регент',
-    'Пожиратель',
-    'Аббат',
-    'Ткач вдов',
-    'Чёрное солнце',
-    'Искуситель',
-    'Отец чащи',
-    'Багровый князь',
-    'Вечная скорбь',
+const enemy = [
+    beast(11, 0, 3, 3, 29, 18, 1.08), beast(12, 1, 1, 1, 32, 13, 1.16),
+    beast(13, 2, 1, 1, 25, 15, 1.1), beast(14, 3, 0, 0, 22, 11, 1.1),
+    beast(15, 4, 3, 3, 19, 10, 1.23), beast(16, 5, 2, 2, 7, 3, .85)
 ];
-const pigments = [
-    '#9cabb9',
-    '#9f7166',
-    '#8c869d',
-    '#676e87',
-    '#708998',
-    '#668980',
-    '#9b825d',
-    '#8c6375',
-    '#65868a',
-];
-const palette = names.map((_, n) => pigments[n % 9]);
-// Оригинальные силуэты девяти семейств. Рога, венцы, цвет свечения и детали меняются с рангом.
-// Для каждого вида после первых девяти — самостоятельный контур, маска и точки свечения.
-// Координаты парных деталей задаются на левой половине рисунка.
-function elder(n, cls) {
-    const t = n < 45
-        ? Math.floor(n / 5)
-        : n === 54
-            ? 9
-            : [3, 3, 4, 4, 5, 4, 6, 5, 7, 9, 4, 5, 6, 7, 7, 8][n - 45], gold = [
-        '#cdb688',
-        '#a5bcbc',
-        '#d7af80',
-        '#cfc0aa',
-        '#bda2de',
-        '#f29e73',
-        '#efbd82',
-        '#ffb67e',
-        '#f2d594',
-    ][t] || '#e4b773', fire = [
-        '#efba66',
-        '#79dfdb',
-        '#ff7448',
-        '#edefaa',
-        '#c988ff',
-        '#ff7654',
-        '#ffcb59',
-        '#ff545a',
-        '#f7edef',
-    ][t] || '#ff5362';
-    const ink = '#09090f', iron = [
-        '#46414a',
-        '#314552',
-        '#492f2d',
-        '#44453d',
-        '#382c52',
-        '#542c31',
-        '#4c3522',
-        '#501b27',
-        '#3a2a3b',
-    ][t] || '#512333';
-    let draw = '';
-    function path(d, f = ink, c = gold, w = 1) {
-        return ('<path d="M' +
-            d +
-            '" fill="' +
-            f +
-            '" stroke="' +
-            c +
-            '" stroke-width="' +
-            w +
-            '" stroke-linejoin="round"/>');
-    }
-    const twin = (a) => a + '<g transform="translate(160 0) scale(-1 1)">' + a + '</g>';
-    const eye = (x, y, r = 2) => '<circle cx="' +
-        x +
-        '" cy="' +
-        y +
-        '" r="' +
-        r * 2.7 +
-        '" fill="' +
-        fire +
-        '" opacity=".17"/><circle cx="' +
-        x +
-        '" cy="' +
-        y +
-        '" r="' +
-        r +
-        '" fill="' +
-        fire +
-        '"/><circle cx="' +
-        x +
-        '" cy="' +
-        y +
-        '" r="' +
-        r * 0.42 +
-        '" fill="#fff2cb"/>';
-    const line = (d) => path(d, 'none', gold, 1.3);
-    function beast(body, face, carve, eyes, full = false) {
-        let base = path(body, ink, gold, 1.4) + path(face, iron, gold, 0.9) + line(carve);
-        for (let i = 0; i < eyes.length; i += 2)
-            base += eye(eyes[i], eyes[i + 1], 2.7);
-        draw += full ? base : twin(base);
-    }
-    switch (n) {
-        case 9: // Пустой доспех на цепях
-            beast('80 15L58 32 65 45 26 40 14 92 43 79 31 130 61 118 68 148 80 121', '80 29L64 36 73 59 80 65M57 54L30 49 24 74 53 67 72 97Z', '31 84L17 112 20 134M47 84L61 91 74 113', [74, 41]);
-            break;
-        case 10: // Пасть на бегущих лапах
-            beast('12 101Q8 23 84 23L121 6 108 29 151 66 137 80 88 64 133 102 81 91 69 113 99 143 57 138 43 99 22 136 2 131 26 79Z', '33 58Q67 5 124 48L89 49 71 74 99 88 50 78Z', '85 64L97 76 101 68 112 84 117 74 130 89 136 79M36 58L48 62 62 55', [86, 42, 99, 36], true);
-            break;
-        case 11:
-            beast('80 8L46 13 61 33 45 64 59 79 14 59 27 90 55 95 33 139 80 118', '80 24L62 22 57 54 74 77 80 52M80 89L56 98 50 122 80 110', '21 66L19 34 31 12 27 41 35 68M69 91L72 119', [69, 38, 26, 47]);
-            break;
-        case 12:
-            beast('80 37L43 8 11 22 35 26 52 64 34 51 9 61 2 107 21 70 36 81 16 127 48 100 59 143 80 126', '80 50L50 31 68 76 39 69 58 99 80 119', '18 23L46 15 62 39M59 102L68 127', [48, 68, 70, 89]);
-            break;
-        case 13:
-            beast('17 136L33 71 10 69 44 31 88 7 78 35Q137 30 157 79L110 65 92 99 149 126 80 118 61 150 66 94Z', '33 76L59 42 100 45 69 65 59 112Z', '80 48Q137 42 147 70M40 77L39 113M53 71L49 99', [89, 51], true);
-            break;
-        case 14:
-            beast('2 99Q-2 37 62 15Q153 -4 150 70Q148 121 77 118L50 145 32 118 66 97 100 96Q171 34 73 37L116 58 99 83 63 54Q19 81 53 102L19 137Z', '10 89Q9 55 57 33L33 68 29 99ZM103 101Q148 55 123 31L141 50 133 91Z', '52 117L84 111M31 72L7 56M74 32L72 11M106 36L121 8', [89, 55, 68, 115], true);
-            break;
-        case 15:
-            beast('80 22L67 41 46 27 54 56 23 43 3 10 12 58 43 88 6 121 49 114 28 149 69 112 80 143', '80 50L69 63 41 56 63 82 68 101 80 114', '23 46L15 21 32 35 38 14M39 86L58 96 24 111', [71, 72, 48, 103]);
-            break;
-        case 16:
-            beast('80 42L52 22 60 59 39 40 26 1 4 52 9 122Q28 65 48 114Q60 96 80 144', '80 57L52 44 72 89 80 97M45 66L25 22 14 77 25 60 35 92Z', '15 89L28 50 52 90M77 98L80 125', [70, 62]);
-            break;
-        case 17:
-            beast('80 5Q15 23 42 78L23 63Q17 111 53 111L30 141 66 127 80 151', '80 14Q46 35 52 70L69 53 63 91 80 114', '49 37L59 19M30 74Q44 96 71 115M71 30L67 54', [72, 65, 56, 121]);
-            break;
-        case 18:
-            beast('80 4L43 12 19 43 51 37 35 75 13 57 3 120 31 102 54 143 80 127', '80 14L52 19 63 59 41 90 65 124 80 105', '48 33L72 54 72 21M20 79L16 104M54 87L80 64M62 105L77 87', [64, 32, 28, 88]);
-            break;
-        case 19:
-            beast('8 132L31 79 2 52 45 57 50 19 76 42 107 13 109 54 148 40 137 79 158 109 123 95 126 146 86 120 66 146 47 108Z', '27 68L64 56 85 69 114 48 100 86 123 111 65 99Z', '47 67L62 92 76 69 91 102 110 70M88 43L97 29 102 56', [62, 65, 97, 62, 81, 112], true);
-            break;
-        case 20:
-            beast('80 10L32 32 61 42 51 67 10 35 23 86 46 104 8 133 55 125 80 147', '80 21L52 32 65 36 70 83 80 90M72 99L30 75 80 132', '16 49L52 86 31 84M33 115L64 116M74 27L76 60', [72, 48, 36, 81]);
-            break;
-        case 21:
-            beast('80 19Q42 3 46 43L16 14 6 73 23 41 40 78 18 95 12 144 38 109 52 134 80 142', '80 42L55 33 64 57 41 82 52 111 80 125', '51 86L65 69 75 76M16 116L37 91M37 67L32 29', [63, 87, 74, 96, 55, 99, 72, 48]);
-            break;
-        case 22:
-            beast('80 39L67 12 64 57 28 13 39 58 4 35 19 93 47 126 39 144 80 119', '80 47L60 79 69 88 80 115M54 80L16 51 29 93 58 108Z', '20 63L49 100M39 49L58 77M61 95L66 130', [72, 72, 37, 77]);
-            break;
-        case 23:
-            beast('14 143Q5 104 71 88L41 58 49 4 65 33 91 15 92 57 130 39 155 52 134 62 138 88 103 83Q159 135 82 143Z', '51 36L68 49 81 31 81 72 61 61ZM46 123Q117 91 119 121L71 138Z', '118 48L117 77 127 65 130 83M32 126L83 101M63 74L39 92', [67, 53, 123, 54, 102, 72], true);
-            break;
-        case 24:
-            beast('80 3L60 31 33 2 36 29 9 24 38 63 11 99 48 86 29 144 55 119 67 146 80 100', '80 46L38 32 63 66 57 90 72 80 80 116', '22 35L33 48M61 54L48 15M48 77L56 108 42 122M73 87L79 59', [66, 56, 33, 78]);
-            break;
-        case 25:
-            beast('80 22L47 4 51 38 9 33 28 84 7 119 43 109 47 149 80 116', '80 34L56 19 61 47 24 41 47 78 70 68 64 103 80 115', '42 79L22 107 44 96 55 124M60 46L70 61M71 68L79 83', [67, 44, 41, 59, 68, 96]);
-            break;
-        case 26:
-            beast('80 17Q49 3 21 38L37 39 12 89 47 70Q22 136 80 147', '80 29Q27 34 53 60L60 48 54 99 80 130', '11 82L42 61M38 43Q19 130 66 134M69 57L67 110', [65, 45, 58, 66, 73, 104]);
-            break;
-        case 27:
-            beast('80 14L57 34 53 3 36 44 12 28 19 85 29 73 36 145 62 128 80 110', '80 23L68 37 66 66 45 54 53 105 80 126M21 45L35 53 25 70Z', '33 60L44 130 50 100M72 51L79 95M47 22L54 46', [71, 45, 56, 78]);
-            break;
-        case 28:
-            beast('80 58L53 24 9 11 34 41 8 47 23 73 45 67 9 101 6 139 37 116 48 140 80 119', '80 67L49 39 25 49 54 50 66 82 37 97 71 102 80 123', '30 54L36 68 39 56 49 64M55 108L30 128M61 78L73 77', [42, 41, 63, 76]);
-            break;
-        case 29:
-            beast('80 9L55 7 41 42 7 22 23 95 4 129 51 110 80 149', '80 19L57 26 67 51 51 84 80 125M13 35L30 56 42 90 24 76Z', '34 54L63 67 58 100 74 129M60 34L79 52M56 79L73 92', [69, 40, 44, 80, 74, 109]);
-            break;
-        case 30: // Матка с гнездом
-            beast('80 4Q36 1 43 43L9 16 24 68 3 82 8 139 33 91 29 147 63 121 80 144', '80 18Q38 32 65 61L32 51 58 76 41 102 80 129', '12 110L30 75 54 89M31 98L45 73M22 30L42 61', [61, 57, 51, 84, 66, 100]);
-            for (let j = 0; j < 7; j++)
-                draw += twin(eye(60 + (j % 3) * 7, 23 + j * 4, 2));
-            break;
-        case 31:
-            beast('80 69L48 11 59 59 21 5 31 51 3 28 16 83 45 97 20 101 60 124 55 146 80 130', '80 77L34 44 44 70 13 54 42 95 71 88 64 109 80 131', '21 65L52 90M44 65L66 82M31 13L50 57M43 107L65 118', [70, 84, 41, 77]);
-            draw += path('69 65L80 34 91 65 80 108Z', iron) + eye(80, 61, 4);
-            break;
-        case 32:
-            beast('18 140Q-5 72 68 82L117 87Q146 52 89 46L55 74 11 61 39 34 27 9 69 21Q160 3 153 89Q151 132 83 114L37 112 56 136 89 119 115 147Z', '24 57L52 28Q119 9 143 59L104 45 75 42 51 65ZM16 124Q24 78 114 99L48 100Z', '35 61L39 75 44 62 47 74 53 60M77 26Q146 43 131 89M103 32L110 8 124 29', [54, 42, 72, 37, 96, 26], true);
-            draw += line('60 102Q132 132 141 76M19 141Q12 93 47 89');
-            break;
-        case 33:
-            beast('80 11L52 32 45 2 38 38 7 9 22 51 3 66 44 83 20 135 58 118 46 149 80 137', '80 35L42 49 68 69 52 96 80 120M14 62L41 58 33 72Z', '23 46L46 61 30 18M34 79L48 103 34 123M66 74L65 125', [67, 53, 48, 70, 64, 100]);
-            draw += twin(path('51 45Q8 10 36 -4L35 14 67 33 61 60Z', iron));
-            break;
-        case 34:
-            beast('80 34L59 7 55 45 30 15 13 3 2 34 22 127 45 97 38 139 80 115', '80 58L60 34 67 75 21 18 26 97 42 74 68 110 80 138', '14 35L27 114M30 33L50 85M37 50L26 84M72 62L79 105', [71, 54, 46, 74, 25, 48]);
-            draw += twin(path('80 73L65 70 56 112 70 92 66 133 80 147', ink));
-            break;
-        case 35:
-            beast('80 21L50 18 42 39 9 9 23 73 43 82 4 131 50 111 42 148 80 127', '80 28L56 25 61 54 43 62 57 94 80 123M19 32L23 56 44 67Z', '61 42L35 47 45 77M55 92L13 116M67 95L70 56', [65, 39, 45, 57, 53, 78]);
-            for (let i = 0; i < 5; i++)
-                draw += twin(path(12 + i * 9 + ' ' + (99 - i * 3) + 'l-7 -29 14 20Z', iron));
-            break;
-        case 36:
-            beast('80 5L69 25 34 9 51 43 9 32 27 79 4 137 47 117 44 148 80 142', '80 30L43 21 61 57 29 48 53 97 22 121 72 110 80 141', '24 62L49 72 36 96M52 50L63 94 80 113M57 33L79 44', [66, 50, 45, 63, 70, 102]);
-            draw += path('69 57L80 29 91 57 80 82Z', ink) + eye(80, 53, 5);
-            break;
-        case 37:
-            beast('80 42L56 17 42 46 17 26 3 66 34 98 15 141 58 110 80 145', '80 52L60 33 29 50 16 65 51 89 37 117 80 103', '36 73Q80 13 74 55M18 45L15 79 46 93', [43, 54, 55, 43, 33, 66]);
-            draw += path('50 86Q80 41 110 86L80 139Z', ink, fire, 2);
-            for (let i = 0; i < 7; i++)
-                draw += twin(path(53 + i * 4 + ' ' + (85 + i * 6) + 'l14 -4 -9 12Z', gold));
-            break;
-        case 38:
-            beast('80 -2L56 15 46 57 21 16 13 41 33 104 6 120 49 144 62 128 80 147', '80 7L65 26 69 65 34 62 44 112 80 135M20 40L28 36 32 54Z', '18 51L63 91 55 114 30 120M61 38L80 23M70 77L80 108', [71, 43, 58, 77, 39, 80]);
-            draw += twin(path('18 116Q8 67 23 66Q32 109 62 124L54 134Z', ink) + eye(25, 94));
-            break;
-        case 39:
-            beast('80 27L63 10 46 54 14 7 2 91 14 65 26 143 45 96 56 150 80 116', '80 39L49 66 21 28 34 88 53 79 68 120 80 89', '12 80L20 42 47 96M49 85L59 111 65 74', [61, 65, 68, 58, 74, 67]);
-            for (let i = 0; i < 6; i++)
-                draw += twin(line('79 86Q' + (21 + i * 3) + ' ' + (61 + i * 8) + ' ' + (5 + i * 4) + ' ' + (70 + i * 11)));
-            break;
-        case 40:
-            beast('80 4Q45 12 57 46L26 6 35 58 1 42 15 97 27 81 41 133 56 116 80 150', '80 21L67 28 71 62 45 48 63 92 14 57 39 104 60 103 80 142', '34 15L56 81M7 51L60 107M47 88L55 124', [64, 54, 54, 83, 29, 71]);
-            draw += '<circle cx="80" cy="68" r="31" fill="#030305" stroke="#ffb258" stroke-width="3"/>';
-            for (let i = 0; i < 16; i++)
-                draw +=
-                    '<g transform="rotate(' +
-                        i * 22.5 +
-                        ' 80 68)">' +
-                        path('75 36L79 11 84 36Z', i % 2 ? gold : iron) +
-                        '</g>';
-            draw += eye(80, 68, 9);
-            break;
-        case 41:
-            beast('80 15Q29 -2 9 40L56 22 30 59 5 75 22 103 42 75 27 135 72 116 80 142', '80 27L48 41 66 59 33 88 52 104 80 82M21 75L45 57 28 87Z', '12 38Q68 -8 74 52M21 100L58 52M39 121Q61 84 80 95', [33, 68, 56, 48, 65, 28]);
-            draw += twin(path('80 36Q18 89 59 120Q79 139 61 149Q95 136 69 101L80 69Z', iron) + eye(71, 61, 4));
-            break;
-        case 42:
-            beast('80 9L55 33 36 -2 40 36 5 13 28 57 8 84 45 66 39 95 4 142 47 119 71 150 80 129', '80 27L54 59 37 35 49 76 62 60 35 127 68 107 80 132', '14 25L47 50 56 26M29 115L60 73M51 71L15 73', [68, 51, 43, 55, 61, 106]);
-            for (let i = 0; i < 6; i++)
-                draw += twin(path(42 + i * 7 + ' ' + (104 - i * 5) + 'q-29 24 -34 51l20 -28 16 -9Z', i % 2 ? ink : iron));
-            break;
-        case 43:
-            beast('80 19L51 1 58 44 24 -2 3 27 8 137 43 98 33 142 65 115 80 150', '80 40L64 32 75 74 26 12 14 47 18 103 41 68 59 91 69 116 80 138', '13 35L29 21 27 84M27 21L53 79M57 50L70 112', [71, 47, 38, 53, 25, 69]);
-            draw += twin(path('66 37L43 34 55 59 31 41 58 95 72 80 80 122 80 65Z', ink) + line('52 67L71 88 77 79'));
-            break;
-        case 44:
-            beast('80 -1L63 25 40 7 47 45 13 17 3 62 29 48 9 118 37 96 30 151 67 126 80 151', '80 14L57 53 29 34 36 70 64 73 27 114 58 99 80 142', '15 21L24 48 15 94M37 74L59 96 54 133M49 32L66 61', [43, 53, 54, 65, 37, 87]);
-            for (let i = 0; i < 3; i++)
-                draw += twin(path(12 + i * 21 + ' ' + (45 + i * 13) + 'l5 -15 12 1 5 15 -7 18 -9 -3Z', iron) +
-                    eye(23 + i * 21, 45 + i * 13, 3));
-            draw += path('66 32L80 20 94 32 90 60 80 100 70 60Z', ink) + eye(80, 43, 6);
-            break;
-        case 45:
-            beast('80 4L43 24 31 66 8 103 43 90 53 130 80 149', '80 15L59 43 39 62 74 119 80 74', '45 74L69 89M69 27L76 60', [72, 44]);
-            break;
-        case 46:
-            beast('12 129L30 74 13 51 9 15 43 41 70 17 95 43 125 46 145 22 136 67 156 82 125 95 94 87 121 131 103 128 70 97 41 90 33 126Z', '19 32L59 58 79 34 88 71 59 81 37 69ZM96 49L133 57 142 79 117 75Z', '98 53L121 27M113 79L119 92 126 80 133 89M28 52L32 79 12 88', [118, 64, 78, 59], true);
-            break;
-        case 47:
-            beast('80 4L20 23 10 76 41 54 28 118 68 141 80 98', '80 21L26 32 19 59 57 41 42 100 76 123', '29 53L16 126M32 100L66 74', [66, 50]);
-            break;
-        case 48:
-            beast('80 4L63 47 7 11 31 79 6 62 40 122 67 95 80 136', '80 61L39 37 57 80 28 76 60 105 80 84', '12 19L31 48 53 81M38 81L54 94', [72, 68]);
-            break;
-        case 49:
-            beast('80 5L46 28 25 58 45 45 29 92 5 113 20 123 61 118 80 147', '80 14L52 35 42 77 19 106 71 97 80 80', '80 20L64 58 50 42M32 100L77 87M43 69L64 77', [59, 62, 70, 71, 38, 103]);
-            draw += path('58 111L80 108 102 111 80 143Z', iron) + eye(80, 124, 5);
-            break;
-        case 50:
-            beast('80 16L38 4 28 47 7 30 21 93 2 141 34 116 25 68 52 95 62 141 80 115', '80 33L50 20 45 54 21 45 33 75 54 62 80 93', '52 9L46 72 69 83M66 75L68 120', [57, 48, 70, 54, 60, 61]);
-            break;
-        case 51:
-            beast('80 44L69 1 54 48 42 30 22 5 29 47 9 33 34 72 8 97 43 84 19 145 58 127 80 143', '80 54L50 58 71 79 30 119 60 112 80 126', '43 61L39 16M64 85L48 132M70 45L61 21', [62, 65, 57, 99, 74, 94]);
-            for (let j = 0; j < 4; j++)
-                draw += twin(line(30 + j * 9 + ' 71q-25 -60 -4 -68'));
-            break;
-        case 52:
-            beast('80 56L66 28 41 15 33 2 33 28 1 17 23 62 9 68 13 121 50 85 80 149', '80 71L51 44 14 29 47 67 24 95 66 79 80 112', '29 47L40 58 25 70M53 51L66 65', [54, 64, 70, 74]);
-            break;
-        case 53:
-            beast('80 8Q16 3 6 70Q9 131 55 107L23 142 80 117', '80 24Q22 18 19 68Q22 91 45 77L36 68 68 55 52 105 80 96', '23 42Q37 119 71 92M28 131L75 106', [49, 65, 42, 45, 33, 58]);
-            draw += path('54 44L80 23 106 44 80 140Z', ink) + eye(80, 59, 8);
-            for (let j = 0; j < 5; j++)
-                draw += twin(path(56 + j * 4 + ' ' + (54 + j * 14) + 'l12 10 -8 -2Z', gold));
-            break;
-        case 55:
-            beast('80 29L54 4 18 42 34 67 9 93 46 88 33 143 80 114', '80 50L50 12 32 42 63 77 27 80 66 97 52 120 80 102', '24 47L64 32 44 64M51 71L65 86', [43, 42, 68, 64]);
-            break;
-        case 56:
-            beast('80 32L63 9 37 14 43 41 8 20 26 86 13 132 34 103 51 137 80 89', '80 49L46 23 62 71 26 50 50 92 71 72 80 111', '18 44L49 86M40 95L49 119M57 25L68 41', [54, 39, 70, 67, 48, 80]);
-            break;
-        case 57:
-            beast('80 4L43 43 27 6 22 72 5 105 47 81 26 141 69 113 80 144', '80 17L60 43 77 60 34 48 41 78 22 90 56 85 55 118 80 83', '38 63L65 73M54 31L61 6M44 120L77 91', [68, 39, 51, 68, 71, 91]);
-            break;
-        case 58:
-            beast('80 35Q20 -25 6 75L12 122 40 82 55 118 28 148 80 133', '80 58L43 16 24 46 53 39 15 77 71 65 49 90 80 119', '18 43Q49 39 55 70M23 108L57 43M63 74L75 126', [43, 30, 31, 64, 54, 76]);
-            draw += path('62 91L80 40 98 91 80 139Z', iron) + eye(80, 82, 6);
-            break;
-        case 59:
-            beast('80 39L48 7 13 16 37 47 3 80 48 68 18 119 58 102 80 151', '80 65L52 23 21 21 59 44 34 61 73 60 35 107 80 88', '62 36L69 11M55 108L76 121', [59, 40, 66, 79, 72, 108]);
-            break;
-        case 60:
-            beast('80 8L69 36 50 18 31 44 4 11 14 81 31 68 5 131 53 116 80 147', '80 21L67 72 48 27 23 88 50 58 15 118 56 91 80 128', '20 51L41 63 62 96M26 114L60 83 63 112', [68, 68, 51, 51, 41, 108]);
-            draw += path('63 52Q80 13 97 52L80 115Z', ink) + eye(80, 61, 6);
-            break;
-        case 54:
-            beast('80 3L56 39 52 4 20 34 4 12 13 70 34 95 5 151 51 126 70 143 80 111', '80 29L48 55 29 35 30 65 65 98 31 127 80 104', '19 52L68 77 15 23M52 19L67 56', [25, 45, 53, 60, 63, 121]);
-            for (let i = 0; i < 10; i++)
-                draw += twin(path('46 ' + (45 + i * 9) + 'l30 7 -25 2Z', gold));
-            draw += '<circle cx="80" cy="71" r="31" stroke="#f47343" stroke-width="4"/>' + eye(80, 71, 13);
-            break;
-    }
-    let aura = '';
-    if (t >= 3)
-        for (let i = 0; i < t * 3; i++) {
-            const a = (i * 6.283) / (t * 3), x = 80 + Math.sin(a) * 71, y = 72 + Math.cos(a) * 70;
-            aura += eye(x, y, 0.9);
+function founders() {
+    return [beast(1, 0, 0, 1, 26, 15, .94), beast(2, 1, 2, 3, 25, 9, .95),
+        beast(3, 2, 1, 0, 19, 10, .99), beast(4, 3, 3, 2, 23, 14, .91),
+        beast(5, 4, 0, 3, 17, 9, .88), beast(6, 5, 3, 0, 14, 7, 1.02)];
+}
+const mass = (group) => group.reduce((n, x) => n + x.w, 0);
+const strength = (group) => group.reduce((n, x) => n + x.power, 0);
+function affinity(a, b) { return (a + 1) % 4 === b ? 1 : (b + 1) % 4 === a ? -1 : 0; }
+function bonus(p, foes) {
+    return Math.max(-40, Math.min(40, 5 * foes.reduce((s, f) => s + affinity(p.gene, f.gene), 0)));
+}
+// Все вычисления боя в сотых долях, без ошибок округления на границе победы.
+const force = (team, foes) => team.reduce((v, p) => v + p.power * (100 + bonus(p, foes)), 0);
+function clash(team, foes) {
+    const ours = force(team, foes), theirs = force(foes, team);
+    return { ours, theirs, win: ours >= theirs };
+}
+function better(a, b) {
+    if (a.value !== b.value)
+        return a.value > b.value;
+    if (a.weight !== b.weight)
+        return a.weight < b.weight;
+    if (a.ids.length !== b.ids.length)
+        return a.ids.length < b.ids.length;
+    for (let i = 0; i < a.ids.length; i++)
+        if (a.ids[i] !== b.ids[i])
+            return a.ids[i] < b.ids[i];
+    return false;
+}
+// F(i,w) сравнивает два продолжения из предыдущей строки. Одна особь
+// может попасть в решение только один раз. Стихии враг не учитывает.
+function bellman(pool, limit) {
+    const grid = [Array.from({ length: limit + 1 }, () => ({ value: 0, weight: 0, ids: [], take: false }))];
+    for (const [j, p] of pool.entries()) {
+        const row = [];
+        for (let w = 0; w <= limit; w++) {
+            let best = { ...grid[j][w], take: false };
+            if (w >= p.w) {
+                const prev = grid[j][w - p.w];
+                const take = { value: prev.value + p.power, weight: prev.weight + p.w, ids: [...prev.ids, j], take: true };
+                if (better(take, best))
+                    best = take;
+            }
+            row.push(best);
         }
-    if (t >= 5) {
-        const filaments = Array.from({ length: t }, (_, i) => line(22 + i * 5 + ' ' + (32 + i * 4) + 'q-23 36 -14 ' + (66 - i * 2))).join('');
-        aura += twin(filaments);
-        // Разные костяные наросты и прорези по краю панциря.
-        for (let i = 0; i < t - 2; i++) {
-            let x = 43 + i * 4, y = 95 + i * 5;
-            draw += twin(path(x + ' ' + y + 'l' + (-13 - (i % 3) * 3) + ' ' + (7 + i) + ' 19 -4Z', i % 2 ? iron : ink, gold, 0.75));
+        grid.push(row);
+    }
+    let w = limit;
+    const path = [], team = [];
+    for (let i = pool.length; i > 0; i--) {
+        path.push(i + '-' + w);
+        if (grid[i][w].take) {
+            team.unshift(pool[i - 1]);
+            w -= pool[i - 1].w;
         }
     }
-    if (t >= 7)
-        for (let i = 0; i < 9; i++)
-            draw += twin(eye(44 + Math.sin(i + n) * 14, 67 + i * 5, 1.3));
-    return ('<svg viewBox="-4 -9 168 166" aria-hidden="true" class="pet ' + cls + '">' + aura + draw + '</svg>');
+    path.push('0-' + w);
+    return { grid, path, team };
 }
-function pet(n, cls = '') {
-    if (n >= 9)
-        return elder(n, cls);
-    const kind = n < 45 ? n % 9 : [0, 1, 2, 4, 8, 3, 6, 7, 5][n - 45], t = n < 45 ? rank(n) : [49, 51, 53].includes(n) ? 7 : 2;
-    const metal = pigments[kind], glow = n >= 45
-        ? '#ff6047'
-        : [
-            '#efbb7a',
-            '#b5ddd5',
-            '#fd9876',
-            '#a5bafa',
-            '#efd795',
-            '#da9aeb',
-            '#cfe49a',
-            '#ff7a56',
-            '#ffe6ab',
-        ][t];
-    const black = '#0a0c11', bone = '#d2c3a9', shade = '#282731', rim = '#777679';
-    const path = (d, c = black, s = 'none', w = 1) => '<path d="' +
-        d +
-        '" fill="' +
-        c +
-        '" stroke="' +
-        s +
-        '" stroke-width="' +
-        w +
-        '" stroke-linejoin="round"/>';
-    const stroke = (d, c = metal, w = 1) => path(d, 'none', c, w);
-    const mirror = (h) => h + '<g transform="translate(160 0) scale(-1 1)">' + h + '</g>';
-    const eye = (x, y, r = 2) => '<circle cx="' +
-        x +
-        '" cy="' +
-        y +
-        '" r="' +
-        r * 3 +
-        '" fill="' +
-        glow +
-        '" opacity=".14"/><circle cx="' +
-        x +
-        '" cy="' +
-        y +
-        '" r="' +
-        r +
-        '" fill="' +
-        glow +
-        '"/>';
-    const teeth = (x, y, k) => Array.from({ length: k }, (_, i) => path('M' + (x + i * 4) + ' ' + y + 'l2 ' + (4 + (i % 3) * 2) + ' 2 -' + (4 + (i % 3) * 2), bone)).join('');
-    let a = '', b = '', c = '', hx = 80, hy = 39;
-    if (kind === 0) {
-        a = mirror(path('M79 48L53 49 26 58 13 83 28 81 19 104 33 100 19 139 42 129 36 148 72 139 79 100Z', black, metal) +
-            path('M64 52L29 62 18 77 48 69 55 74Z', metal) +
-            path('M64 54L39 66 22 73 43 58Z', bone) +
-            path('M35 80L55 70 48 105 27 123Z', shade) +
-            stroke('M34 79L48 76 41 96 24 126M30 84L41 82 37 96', metal));
-        b =
-            path('M45 66L80 50 115 66 100 116 80 132 58 107Z', shade, rim) +
-                mirror(path('M79 65L52 60 59 81 78 90 61 87 64 95 78 104Z', metal) +
-                    stroke('M58 93L79 112M59 101L78 119', rim)) +
-                path('M57 33L67 14 80 8 95 17 102 37 92 58 80 69 65 59Z', black, metal, 2) +
-                path('M60 33L71 16 81 11 76 40Z', metal) +
-                path('M86 14L99 35 85 40Z', shade) +
-                mirror(path('M59 36L77 43 78 47 64 42Z', glow) + stroke('M66 46L71 57M71 48L76 60', rim, 2)) +
-                path('M80 10L84 41 80 65 76 40Z', bone);
-        hy = 22;
-    }
-    else if (kind === 1) {
-        a =
-            path('M26 96Q-4 96 17 45Q8 80 33 74L49 50 88 47 113 67 114 99 97 117 62 96 36 115Z', black, metal) +
-                path('M20 88L18 60 27 76 37 51 41 63 58 31 60 53 88 24 80 69 59 87Z', shade, metal) +
-                path('M48 56L21 82 46 77 66 57Z', metal);
-        b =
-            path('M29 90L19 114 26 128 11 135 37 135 34 119 58 98 72 109 64 132 86 136 81 122 95 101 109 110 124 133 145 134 132 122 117 83 78 81Z', black, rim) +
-                path('M74 67L71 19 94 46 118 36 142 14 133 53 141 72 154 84 147 99 118 106 88 89Z', black, metal) +
-                path('M85 50L97 46 123 46 135 69 151 82 137 89 109 79 101 91Z', bone) +
-                path('M95 53L121 61 112 71 97 66ZM135 79l12 3 -6 5Z', black) +
-                eye(110, 63, 3) +
-                teeth(115, 86, 7) +
-                stroke('M36 72L55 97M45 66L65 95M55 61L72 88M66 58L80 83', metal, 2);
-        hx = 109;
-        hy = 47;
-    }
-    else if (kind === 2 || kind === 8) {
-        a = mirror(path(kind === 2
-            ? 'M81 22L51 46 41 72 13 91 33 85 17 133 43 113 35 148 62 130 81 144Z'
-            : 'M82 19Q38 25 40 77L21 42 15 71 37 113 19 104Q23 129 52 132L65 149 76 108 82 123Z', black, metal) +
-            path('M72 54L43 74 31 118 53 96 45 131 68 90Z', shade) +
-            stroke('M62 64L47 91 42 108M48 76L36 100', metal));
-        b =
-            path('M49 57L57 29 80 11 101 28 113 58 80 89Z', metal, black, 2) +
-                path('M53 55L63 37 80 22 99 42 105 60 80 77Z', black) +
-                mirror(path('M78 83L55 61 67 92 72 122Z', metal) +
-                    stroke('M47 54Q40 108 80 110M51 54Q52 98 80 98', bone));
-        if (kind === 2)
-            b +=
-                path('M57 50Q80 30 103 50Q80 70 57 50Z', bone) +
-                    path('M80 39L87 50 80 61 73 50Z', black) +
-                    eye(80, 50);
-        else
-            b +=
-                path('M64 43L80 32 96 43 91 60 85 56 80 76 73 55 67 61Z', bone) +
-                    mirror(path('M66 46L78 50 75 55 68 54Z') + eye(73, 51));
-        hy = 29;
-    }
-    else if (kind === 3) {
-        a = mirror(path('M70 67L29 19 4 59 7 110 14 56 30 37 53 82 16 52 2 82 15 134 10 80 20 69 48 91 25 81 17 111 33 143 26 108 37 96 61 111Z', black, metal, 1.5));
-        b =
-            path('M41 59Q36 22 80 20Q125 21 118 64L104 92 54 93Z', shade, metal, 2) +
-                mirror(path('M79 26L49 41 46 60 61 50 71 65Z', metal) +
-                    path('M80 58L50 71 38 107 49 129 55 101 74 115 61 94 80 89Z', black, metal) +
-                    eye(57, 77) +
-                    eye(64, 68) +
-                    eye(69, 83, 4) +
-                    eye(74, 74)) +
-                teeth(70, 98, 5);
-        hy = 33;
-    }
-    else if (kind === 4 || kind === 7) {
-        a = mirror(path(kind === 4
-            ? 'M64 77L30 35 0 11 10 47 2 44 20 76 4 70 35 100 17 97 61 122 72 103Z'
-            : 'M69 68L29 9 2 32 4 110Q16 80 34 105Q48 90 62 118Z', black, metal) +
-            path('M61 79L29 22 12 33 9 53 31 34 22 67 38 49 40 80Z', shade) +
-            stroke('M10 28L40 52 60 91M8 48L49 86M21 75L53 99M34 103L57 111', metal));
-        b =
-            path('M62 49L95 45 111 94 87 112 98 143 75 126 57 141 70 108 49 95Z', black, metal) +
-                mirror(path('M80 66L54 53 65 88 77 102Z', metal) +
-                    stroke('M74 98L60 118 49 120M60 118L55 126', bone, 2));
-        if (kind === 4)
-            b +=
-                path('M55 46L65 24 89 24 101 43Q128 44 123 72L111 62 80 61 62 78Z', black, metal) +
-                    path('M95 44Q122 43 122 67L112 57 87 59Z', bone) +
-                    eye(85, 43, 3);
-        else
-            b +=
-                path('M55 14L76 39 88 37 104 14 100 56 80 84 59 51Z', black, metal) +
-                    mirror(eye(70, 49, 3)) +
-                    teeth(71, 61, 5);
-        hy = 35;
-    }
-    else if (kind === 5) {
-        a =
-            path('M135 51Q166 123 109 131Q24 159 14 115Q5 73 78 78Q100 77 76 58L111 46Q148 102 75 102Q42 105 58 114Q132 132 135 51Z', shade, metal, 2) + stroke('M18 105Q33 78 90 86Q123 78 95 56M24 128Q101 159 140 106', bone, 2);
-        b =
-            path('M111 64L128 36 91 18 57 23 22 54 26 70 58 59 70 71 26 85 70 86Z', black, metal, 2) +
-                path('M27 53L59 26 96 26 73 49 56 39Z', metal) +
-                teeth(31, 60, 6) +
-                eye(62, 41, 4) +
-                stroke('M30 76L12 77 5 72M13 77L5 82', glow);
-        hx = 75;
-        hy = 27;
-    }
-    else {
-        a = mirror(path('M79 49L47 54 28 25 30 5 22 28 5 17 19 38 42 68 17 100 10 132 32 106 23 137 57 94 41 142 64 127 80 146Z', black, metal) + stroke('M56 91L41 119M23 92L46 74 64 76M55 61L47 25 36 10M47 36L60 13', metal, 3));
-        b =
-            path('M50 46L59 26 71 37 80 17 93 37 105 25 110 52 96 82 80 101 68 76Z', shade, metal) +
-                mirror(path('M54 46L71 56 77 81 59 67Z', metal) +
-                    path('M59 53L76 60 74 66 65 61Z', glow) +
-                    stroke('M65 80L73 102 66 118M70 73L79 100 78 129', bone));
-        hy = 42;
-    }
-    if (t >= 1) {
-        const ornaments = [
-            'M-12 3L-30 -9 -21 9 -9 16Z',
-            'M-9 5Q-39 4 -29 -19Q-20 1 -12 -7Z',
-            'M-8 9L-17 -9 -22 -23 -24 2 -16 13Z',
-            'M-9 6L-25 -4 -36 -22 -31 3 -21 15Z',
-            'M-10 6L-20 -17 -21 1 -33 -9 -24 11Z',
-        ];
-        let ornament = path(ornaments[(t - 1) % 5], metal, black, 1.6) + stroke('M-14 3L-21 -4', bone);
-        c =
-            '<g transform="translate(' +
-                hx +
-                ' ' +
-                hy +
-                ')">' +
-                ornament +
-                '<g transform="scale(-1 1)">' +
-                ornament +
-                '</g>' +
-                (t >= 5 ? path('M-16 0L-19 -13 -6 -5 0 -21 6 -5 19 -13 16 0Z', black, bone) + eye(0, -5, 2) : '') +
-                '</g>';
-    }
-    let halo = t >= 4
-        ? '<circle cx="80" cy="68" r="55" fill="none" stroke="' +
-            glow +
-            '" stroke-width="1" opacity=".65" stroke-dasharray="' +
-            (t >= 7 ? '6 2 1 2' : '1 5') +
-            '"/>'
-        : '';
-    return ('<svg viewBox="-4 -9 168 166" aria-hidden="true" class="pet ' +
-        cls +
-        '">' +
-        halo +
-        a +
-        b +
-        c +
-        '</svg>');
+function related(a, b) {
+    return a.parents.includes(b.id) || b.parents.includes(a.id) || a.parents.some(id => b.parents.includes(id));
 }
-// Номера обликов нужны только для отрисовки, они не определяют силу.
-const formsPool = [0, 1, 2, 10, 11, 12, 40, 41, 42];
-const rank = (n) => Math.floor(n / 9);
-const traits = ['Здоровье', 'Атака'];
-function id(x) {
-    return document.getElementById(x);
+// Контролируемый кроссовер. По одной копии из каждого родителя.
+// Геном первого определяет активную стихию, второй передаёт резервную.
+function childOf(a, b, slot, hiddenA, hiddenB, mutation, defect) {
+    if (a.id === b.id || !a.uses || !b.uses || slot < 0 || slot >= 2)
+        throw Error('Недоступная пара');
+    const hp = Math.round((a.hp + b.hp) / 2) + mutation;
+    const atk = Math.round((a.atk + b.atk) / 2);
+    const k = Math.min(1.25, Math.max(.85, Math.round((a.k + b.k) * 50) / 100 - (defect ? .15 : 0)));
+    return beast(slot + 7, slot + 6, hiddenA ? a.hidden : a.gene, hiddenB ? b.hidden : b.gene, hp, atk, Number(k.toFixed(2)), [a.id, b.id], 1 + Math.max(a.gen, b.gen));
 }
-const rnd = (n) => Math.floor(Math.random() * n), sum = (a) => a.reduce((x, y) => x + y, 0);
-const elements = [
-    ['Пламя', '#ff9860'],
-    ['Лёд', '#85d9ff'],
-    ['Скверна', '#bbda70'],
-    ['Пустота', '#d6a5ff'],
-];
-const realms = ['Ворота изгнанных', 'Собор пустых', 'Трон без солнца', 'Пасть вечности'], bosses = ['Звонарь пепла', 'Пастырь льда', 'Змей скверны', 'Пожиратель звёзд'];
-const bossHealth = [34, 48, 64, 86], bossArt = [49, 51, 53, 54];
-let db, chapter = 0, view = 'home', session = null, model, unit = 0, busy = false, parents = [], scheme = 0, stage = 0, filterRole = -1, replaceSlot = -1;
-const findPet = (uid) => db.list.find((p) => p.uid === uid);
-const party = () => db.squad.map(findPet).filter(Boolean);
-const ready = () => db.list;
-const room = () => session.s;
-function freshDB() {
-    db = {
-        statsVersion: 3,
-        combatVersion: 4,
-        serial: 1,
-        essence: 5,
-        list: [],
-        squad: [],
-        round: 0,
-        resolve: 3,
-        history: [],
-        journal: [],
-        trip: null,
-        ended: '',
-        intro: true,
-        report: false,
-    };
-    chapter = 0;
-    session = null;
-    view = 'home';
-    parents = [];
-    scheme = stage = 0;
-    filterRole = replaceSlot = -1;
-    db.list = startingFive();
+// Эталон после боя: бонус игрока аддитивен, но состав влияет и на
+// силу врага. Для восьми карт проверяем все допустимые подмножества.
+function reference(pool, foes) {
+    let best = [], margin = -Infinity, total = 0, wins = 0;
+    for (let m = 1; m < (1 << pool.length); m++) {
+        const t = pool.filter((_, i) => m & (1 << i));
+        if (mass(t) > LIMIT)
+            continue;
+        const c = clash(t, foes);
+        total++;
+        if (c.win)
+            wins++;
+        if (c.ours - c.theirs > margin) {
+            margin = c.ours - c.theirs;
+            best = t;
+        }
+    }
+    return { best, margin, wins, total };
 }
-function selectMember(uid) {
-    const p = findPet(uid);
-    if (!p || db.ended)
+const icons = {
+    flame: 'M12 2C14 9 21 9 20 16a8 8 0 0 1-16 0c0-4 3-7 5-9v5q5-4 3-10ZM9 20q-1-4 3-6 4 3 3 6',
+    acid: 'M8 3h8M10 3v7L3 20q9 2 18 0l-7-10V3M7 14h10m-5 3h1',
+    rock: 'M3 16 7 6l8-3 6 9-2 8H6ZM7 6l5 4 3-7m-3 7-2 9m2-9 9 2',
+    drop: 'M12 2Q4 12 5 16a7 7 0 0 0 14 0Q20 12 12 2ZM8 15q0 3 3 3',
+    dna: 'M5 2c0 11 14 9 14 20M19 2C19 13 5 11 5 22M6 5h12M9 9h6M9 15h6M6 19h12',
+    bag: 'M4 20 7 8h10l3 12ZM9 6a3 3 0 1 1 6 0v2H9Z',
+    blade: 'M3 21l6-6m-4-3 7 7M8 15 18 3l3-1-1 5-10 10M5 20l-1-1',
+    shield: 'M12 2 3 5v6q0 7 9 11 9-4 9-11V5ZM12 6v11m-4-7h8',
+    grid: 'M3 3h18v18H3ZM9 3v18m6-18v18M3 9h18M3 15h18',
+    book: 'M12 6Q6 2 2 5v15q5-3 10 0 5-3 10 0V5q-5-3-10 1ZM12 6v14',
+    reset: 'M4 10a8 8 0 1 1 1 7M4 4v6h6',
+    arrow: 'M3 12h17m-6-6 6 6-6 6', check: 'M4 12l5 5L20 6',
+    eye: 'M2 12Q12 -3 22 12 12 27 2 12ZM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+    cross: 'M5 5l14 14M19 5 5 19', plus: 'M4 12h16M12 4v16',
+    bell: 'M3 18h18q-3-3-3-9a6 6 0 0 0-12 0q0 6-3 9M9 20q3 4 6 0M12 1v2'
+};
+function icon(k) { return `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[k]}"/></svg>`; }
+function gene(g, mini = false) { return `<span class="gene" style="color:${colors[g]}" title="${elements[g]}">${icon(['flame', 'acid', 'rock', 'drop'][g])}${mini ? '' : elements[g]}</span>`; }
+function scene() { return '<span class="land" aria-hidden="true"></span>'; }
+// Общий атлас портретов 4 × 2. Независимые слои для рамки и изображения.
+function portrait(p) {
+    const col = p.kind % 4, row = Math.floor(p.kind / 4);
+    return `<span class="animal" role="img" aria-label="${species[p.kind]}" style="--x:${col * 100 / 3}%;--y:${row * 100}%"></span>`;
+}
+// Время принадлежит текущему экрану. При пропуске, паузе или открытии
+// справочника ход сцены синхронизирован с Web Animations.
+let sceneFrame = 0, stopped = false, rate = 1;
+const quiet = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function selectFeedback(key) {
+    const b = document.querySelector('[data-k="' + key + '"]');
+    if (!b)
         return;
-    const at = db.squad.indexOf(uid);
-    if (at >= 0)
-        db.squad.splice(at, 1);
-    else if (db.squad.length < 3)
-        db.squad.push(uid);
-    else if (replaceSlot >= 0)
-        db.squad[replaceSlot] = uid;
-    else
-        return popup(`<h2>Кого заменит ${identity(p)}?</h2><div class="squadRow">${party()
-            .map((a, i) => btn('replace:' + uid + ':' + i, pet(a.n) + '<div>' + identity(a) + '<br>' + classLabel(a) + stats(a) + '</div>'))
-            .join('')}</div>`);
-    replaceSlot = -1;
-    render();
-}
-// Для каждого босса очередь фиксируется до первого хода. Нет скрытых бросков в бою.
-const restPercent = 20;
-const restHP = (maxHP) => Math.round((maxHP * restPercent) / 100);
-const attacks = [
-    ['Выпад', 'sword', 6, 'физ.', 'Обычный удар'],
-    ['Сокрушение', 'smash', 17, 'физ.', 'Тяжёлый удар'],
-    ['Испепеление', 'fire', 10, 'огонь', 'Ожог · 2 HP ещё три хода'],
-    ['Заморозка', 'ice', 8, 'лёд', 'Боец пропустит два хода'],
-    ['Заражение', 'toxin', 5, 'яд', 'Через три хода −8 HP'],
-    ['Вампиризм', 'fang', 9, 'физ.', 'Лечится на величину урона'],
-    ['Панцирь', 'shield', 0, 'защита', 'Снижает получаемый урон на 80%'],
-    ['Отражение', 'mirror', 0, 'аура', 'Отражает половину удара'],
-    ['Казнь', 'skull', 6, 'физ.', 'Убивает цель ниже 30% HP'],
-    ['Проклятие', 'moon', 3, 'чары', 'Блок закрыт на следующий ход'],
-    ['Цепи', 'link', 5, 'чары', 'На следующий ход нельзя отступить или блокировать'],
-    ['Метка смерти', 'target', 4, 'чары', 'Следующий урон по цели удвоен'],
-    ['Буря', 'storm', 6, 'все', 'Физический урон бури'],
-    ['Пробитие', 'pierce', 10, 'физ.', 'Тяжёлый физический удар'],
-    ['Безмолвие', 'eye', 4, 'чары', 'Подавляет преимущества и особый приём на два хода. Дефекты сохраняются.'],
-    ['Передышка', 'heart', 0, 'отдых', `Восстанавливает ${restPercent}% максимального здоровья`],
-    ['Белая мгла', 'ice', 11, 'лёд', 'Замораживает на ход и ставит метку двойного урона'],
-    ['Ледокол', 'smash', 12, 'физ.', 'Удар по замороженной цели вдвое сильнее'],
-    ['Споры', 'toxin', 8, 'яд', 'Отключают лечение на два следующих хода'],
-    ['Укус гидры', 'fang', 8, 'физ.', 'Два отдельных удара. Блок отражает оба'],
-    ['Затмение', 'moon', 9, 'чары', 'Урон и запрет блока на следующий ход. Божественный щит отражает чары'],
-    ['Звездопад', 'star', 15, 'физ.', 'Если у хранителя осталось до половины HP, удар вдвое сильнее'],
-    ['Угольный бич', 'fire', 6, 'физ.', 'Физический удар. Без блока или Огненной крови вызывает ожог на три хода'],
-];
-// В расписании виден урон одного попадания до защитных эффектов.
-function strikeLabel(k, base) {
-    return k === 19 ? base + ' × 2' : k === 17 || k === 21 ? base + ' / ' + (2 * base) : String(base);
-}
-const scripts = [
-    [0, 2, 0, 22, 10, 2, 15, 2],
-    [16, 17, 7, 3, 1, 13, 3, 12],
-    [18, 19, 4, 5, 11, 18, 8, 9],
-    [20, 21, 14, 10, 20, 21, 6, 1],
-];
-const enemies = ['Пёс караула', 'Каменный дьякон', 'Осколок ночи', 'Глашатай конца'];
-const elites = ['Рыцарь печи', 'Глыба скорби', 'Могильный князь', 'Титан затмения'];
-const arts = [46, 55, 57, 59], eliteArts = [14, 25, 36, 43];
-function encounter(q, type, bonus = 0) {
-    const boss = type === 'boss', hard = type === 'elite', duo = type === 'duo';
-    return {
-        q,
-        boss,
-        binding: q >= 2 && hard,
-        veil: q === 3 && boss,
-        frost: q === 1 && boss,
-        miasma: q === 2 && boss,
-        bonus,
-        title: boss ? bosses[q] : hard ? elites[q] : duo ? 'Парный дозор' : enemies[q],
-        art: boss ? bossArt[q] : hard ? eliteArts[q] : arts[q],
-        second: duo ? eliteArts[q] : undefined,
-        hp: (boss
-            ? bossHealth
-            : hard
-                ? [25, 30, 32, 33]
-                : duo
-                    ? [164, 190, 220, 252]
-                    : [22, 25, 27, 28])[q],
-        pattern: !q && !boss && !duo ? (hard ? [9, 10, 9, 5, 13, 12] : [0, 2, 2, 13, 9]) : boss
-            ? scripts[q]
-            : hard
-                ? [6, 1, [2, 3, 4, 14][q], 5, 13, 0]
-                : duo
-                    ? [10, 13, 11, 1, 7, 5]
-                    : [0, [2, 3, 4, 9][q], 1, 15, 0],
-        scale: [0.55, 0.57, 0.60, 0.61][q] * (boss ? 1 : hard ? 0.94 : duo ? 0.85 : 0.78),
-    };
-}
-const zeros = (team) => team.map(() => 0);
-function battleStart(team, hp = team.map((p) => p.v[0])) {
-    return {
-        turn: 0,
-        hp: hp.slice(),
-        foe: 0,
-        cd: 0,
-        last: -1,
-        chain: false,
-        curse: false,
-        used: 0,
-        tired: zeros(team),
-        ice: zeros(team),
-        burn: zeros(team),
-        spores: zeros(team),
-        virus: zeros(team),
-        mark: 0,
-        mute: zeros(team),
-        ghost: 0,
-        broken: 0,
-        drought: 0,
-        struck: 0,
-        dispel: 0,
-    };
-}
-const WIN = 100000;
-const actions = ['Удар', 'Блок', 'Архивный приём', 'Особенность', 'Пропустить', 'Срыв чар'];
-// Индексы наследуемых приёмов совпадают с прежними ID для совместимости сохранений.
-const classes = [
-    [
-        'Выстрел',
-        'Сквозной выстрел',
-        '×1,6 атаки, игнорирует панцирь',
-        '#ffbd6b',
-        'M3 3Q22 2 21 21L3 3ZM3 21L21 3M15 3H21V9',
-    ],
-    [
-        'Исцеление',
-        'Исцеление',
-        'Восстанавливает 30% HP и снимает ожог. Даёт барьер от стихий',
-        '#74e9b0',
-        'M12 21C9 18 2 14 2 8a5 5 0 0 1 10-2A5 5 0 0 1 22 8c0 6-7 10-10 13ZM9 11h6m-3-3v6',
-    ],
-    [
-        'Щиты',
-        'Стена щитов',
-        'Удар ×0,8 и защита бойца от ответного удара',
-        '#8bd2ff',
-        'M2 18a10 10 0 0 1 20 0H2ZM12 3v2M3 5l2 2m16-2-2 2M8 12l4-2 4 2-1 3-3 3-3-3Z',
-    ],
-];
-const skillName = (p) => classes[skill(p)][1];
-function actionName(p, a) {
-    if (a === 1 && skill(p) === 1)
-        return 'Барьер';
-    return a === 3 ? skillName(p) : actions[a];
-}
-function actionHint(p, a) {
-    const row = classes[skill(p)];
-    return [
-        'Обычный удар · ' + p.v[1] + ' урона до эффектов',
-        (skill(p) === 1 ? 'Барьер от физического урона и стихий' : 'Блок физического удара') +
-            (active(p, Defect.Memory) ? ' · затем два хода отдыха' : ' · затем один ход отдыха'),
-        '',
-        row[1] + ' · ' + row[2] + ' · раз за бой',
-        'Нет готовых бойцов',
-        effects[9],
-    ][a];
-}
-// Сохраняем коды приказов в хронике. Слот 2 исключён из списка допустимых действий.
-const moveIndex = (c) => (c < 0 ? 4 : c >= 12 ? 5 : c % 4);
-const unitIndex = (c) => (c >= 12 ? c - 12 : c >> 2);
-function rulesFor(team, enemy) {
-    const cache = new Map(), N = team.length;
-    const flags = team.map((p) => features.map((_, j) => active(p, j)));
-    const is = (s, i, k) => (!s.mute[i] || flaw(k)) && flags[i][k];
-    function fresh(hp = team.map((p) => p.v[0])) {
-        return { ...battleStart(team, hp), foe: enemy.hp };
+    if (b.matches('[aria-pressed=true]')) {
+        b.classList.add('justPicked');
+        if (!quiet())
+            b.animate([{ transform: 'scale(.96)' }, { transform: 'translateY(-7px) scale(1.035)' }, { transform: 'translateY(-3px)' }], 240);
     }
-    const over = (s) => s.foe <= 0 || s.turn >= enemy.pattern.length || !s.hp.some(Boolean);
-    function reason(s, i, a) {
-        const p = team[i];
-        if (!p || !s.hp[i])
-            return 'Выбыл';
-        if (s.chain && i !== s.last && s.hp[s.last])
-            return 'Цепи';
-        const has = (g) => is(s, i, g);
-        const turn = s.turn + 1;
-        if (has(Defect.Paralysis) && turn % 2 === 0)
-            return 'Паралич';
-        if (has(Defect.Spasm) && turn % 3 === 0)
-            return 'Судороги';
-        if (has(Defect.Exhaustion) && turn % 4 === 0)
-            return 'Истощение';
-        if (a === 2)
-            return 'Нет такого действия';
-        if (turn === 1 && a !== 0 && has(Defect.Impatience))
-            return 'Нетерпеливость';
-        if (a !== 0 && has(Defect.Fear) && s.hp[i] < p.v[0] / 2)
-            return 'Боязнь смерти';
-        const peaceful = a === 1 || (a === 3 && skill(p) === 1);
-        if (!peaceful && has(Defect.Panic) && s.hp[i] < 0.3 * p.v[0])
-            return 'Паника';
-        if (a === 1 && has(Defect.Aggression))
-            return 'Агрессия';
-        if ((a === 3 || a === 5) && has(Defect.Amnesia))
-            return 'Амнезия';
-        if (a === 5) {
-            if (!is(s, i, 9) || s.dispel & (1 << i))
-                return 'Нет Срыва чар';
-            if (![2, 3, 4, 9, 10, 11, 14, 16, 18, 20].includes(enemy.pattern[s.turn]))
-                return 'Нет заклинания';
-        }
-        if (s.ice[i])
-            return 'Заморозка';
-        if (s.tired[i] && (N === 1 || (!s.chain && s.hp.filter(Boolean).length > 1)))
-            return 'Усталость';
-        if (a === 1) {
-            if (N === 1 && s.chain)
-                return 'Цепи';
-            if (s.curse)
-                return 'Проклятие';
-            if (s.cd)
-                return 'Блок через ' + s.cd + ' х.';
-        }
-        if (a === 3) {
-            if (s.mute[i])
-                return 'Безмолвие';
-            if (s.used & (1 << i))
-                return 'Уже применено';
-        }
-        return '';
+    if (b.matches(':focus-visible') || keyboardMode)
+        b.focus({ preventScroll: true });
+}
+let keyboardMode = false;
+document.addEventListener('keydown', () => keyboardMode = true);
+document.addEventListener('pointerdown', () => keyboardMode = false);
+let tipTimer;
+function hideTip() {
+    clearTimeout(tipTimer);
+    $('cardTip')?.remove();
+}
+function inspectCard(el) {
+    if (training())
+        return;
+    hideTip();
+    tipTimer = window.setTimeout(() => {
+        if (!el.isConnected || (!el.matches(':hover') && !el.matches(':focus-visible')))
+            return;
+        const [mode, id] = el.dataset.k.split(':');
+        const p = mode === 'foe' ? enemy.find(b => b.id === +id) : byId(+id);
+        if (!p)
+            return;
+        const tip = document.createElement('div');
+        tip.id = 'cardTip';
+        tip.innerHTML = `<strong>${nameOf(p)}</strong> · ${gene(p.gene)}
+     <p>${icon('bag')} Вес ${p.w}　${icon('blade')} Сила ${p.power}</p>
+     <p>Преимущество против · ${gene((p.gene + 1) % 4)}</p>
+     <p>Уязвимость · ${gene((p.gene + 3) % 4)}</p>
+     ${mode === 'foe' ? '<small>Клик — отметить прогноз</small>' : '<p>Скрытый ген · ' + gene(p.hidden) + '</p><small>HP ' + p.hp + ' · атака ' + p.atk + ' · метаболизм ' + p.k + '</small>'}
+     ${el.classList.contains('dim') ? '<p>Не помещается в остаток снабжения</p>' : ''}`;
+        (el.closest('dialog') || document.body).append(tip);
+        const r = el.getBoundingClientRect();
+        tip.style.left = Math.max(6, Math.min(innerWidth - tip.offsetWidth - 6, r.x + (r.width - tip.offsetWidth) / 2)) + 'px';
+        tip.style.top = (r.y > tip.offsetHeight + 12 ? r.y - tip.offsetHeight - 9 : r.bottom + 9) + 'px';
+    }, 420);
+}
+document.addEventListener('pointerover', e => {
+    const card = e.target.closest('.card');
+    if (card && !card.contains(e.relatedTarget))
+        inspectCard(card);
+});
+document.addEventListener('pointerout', e => {
+    const card = e.target.closest('.card');
+    if (card && !card.contains(e.relatedTarget))
+        hideTip();
+});
+document.addEventListener('focusin', e => {
+    const el = e.target.closest('.card');
+    if (el && keyboardMode)
+        inspectCard(el);
+});
+document.addEventListener('focusout', hideTip);
+document.addEventListener('scroll', hideTip, true);
+window.addEventListener('resize', hideTip);
+const vAdd = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const vSub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const scaleV = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+const dotV = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const crossV = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const normV = (v) => scaleV(v, 1 / (Math.hypot(...v) || 1));
+const clamp01 = (n) => Math.min(1, Math.max(0, n));
+const curve = (n) => { n = clamp01(n); return n * n * (3 - 2 * n); };
+const blend = (a, b, t) => a + (b - a) * t;
+class Stage3D {
+    canvas;
+    ctx;
+    w = 0;
+    h = 0;
+    scale = 0;
+    tilt = .32;
+    zoom = 1;
+    constructor(canvas) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext('2d');
+        this.resize();
     }
-    // Обычные приказы занимают слоты 0, 1, 3. Срыв чар кодируется отдельно.
-    function moves(s) {
-        const list = [];
-        if (over(s))
-            return list;
-        for (let i = 0; i < N; i++) {
-            for (const a of [0, 1, 3, 5]) {
-                if (!reason(s, i, a))
-                    list.push(a === 5 ? 12 + i : i * 4 + a);
-            }
-        }
-        return list.length ? list : [-1];
+    resize() {
+        const pixel = Math.min(1.65, devicePixelRatio);
+        this.w = this.canvas.clientWidth;
+        this.h = this.canvas.clientHeight;
+        this.canvas.width = Math.round(this.w * pixel);
+        this.canvas.height = Math.round(this.h * pixel);
+        this.ctx.setTransform(pixel, 0, 0, pixel, 0, 0);
+        this.scale = Math.min(this.h * .199, this.w / 13.7);
     }
-    const actor = (s, c) => (c < 0 ? s.hp.findIndex(Boolean) : unitIndex(c));
-    const base = (t) => Math.round(attacks[enemy.pattern[t]][2] * enemy.scale);
-    function step(s, c) {
-        if (moveIndex(c) === 2)
-            throw Error("Недоступный приказ");
-        const i = actor(s, c), p = team[i], a = moveIndex(c), k = enemy.pattern[s.turn], mask = 1 << i;
-        const dec = (x) => Math.max(0, x - 1);
-        const x = {
-            ...s,
-            turn: s.turn + 1,
-            hp: s.hp.slice(),
-            cd: dec(s.cd),
-            last: c < 0 ? -1 : i,
-            chain: false,
-            curse: false,
-            tired: s.tired.map(dec),
-            ice: s.ice.map(dec),
-            burn: s.burn.map(dec),
-            spores: s.spores.map(dec),
-            virus: s.virus.map(dec),
-            mute: s.mute.map(dec),
-        };
-        const has = (j) => is(s, i, j), spec = a === 3 ? skill(p) : -1;
-        let healed = 0;
-        const heal = (j, h) => {
-            if (!x.hp[j] || !h || s.spores[j] || is(s, j, Defect.Unhealable))
-                return;
-            if (is(s, j, Defect.Cursed)) {
-                hurt(j, h);
-                return;
-            }
-            const before = x.hp[j];
-            x.hp[j] = Math.min(team[j].v[0], before + h);
-            if (x.hp[j] > before)
-                healed |= 1 << j;
-        };
-        if (c >= 0) {
-            if (a === 5)
-                x.dispel |= mask;
-            x.tired[i] = N === 1 ? 0 : 1;
-            // Ход 1 — защита, ход 2 — перезарядка, ход 3 — снова доступна.
-            if (a === 1)
-                x.cd = 1 + Number(has(Defect.Memory));
-            if (a === 1 && has(Defect.BrokenShield))
-                x.broken |= mask;
-            if (a === 3)
-                x.used |= mask;
-            if (spec === 1)
-                team.forEach((ally, j) => {
-                    if (!s.hp[j])
-                        return;
-                    heal(j, Math.ceil(ally.v[0] * 0.3));
-                    x.burn[j] = 0;
-                });
+    project([x, y, z]) {
+        const d = z * .947 + y * this.tilt, k = this.scale * this.zoom * 20 / (20 - d);
+        return [this.w / 2 + x * k, this.h * .721 + (z * this.tilt - y * .947) * k, d];
+    }
+    shadow(x, z, r) {
+        const ctx = this.ctx, [u, v] = this.project([x, 0, z]);
+        ctx.save();
+        ctx.translate(u, v);
+        ctx.scale(r * this.scale, .29 * r * this.scale);
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+        g.addColorStop(0, '#0a0909db');
+        g.addColorStop(1, '#0a080700');
+        ctx.fillStyle = g;
+        ctx.fillRect(-1, -1, 2, 2);
+        ctx.restore();
+    }
+}
+class Knight {
+    stage;
+    x;
+    z;
+    direction;
+    turn;
+    fall;
+    flash;
+    faces = [];
+    constructor(stage, x, z, direction, turn, fall, flash) {
+        this.stage = stage;
+        this.x = x;
+        this.z = z;
+        this.direction = direction;
+        this.turn = turn;
+        this.fall = fall;
+        this.flash = flash;
+    }
+    // Отражение позы по оси движения сохраняет читаемость оружия обеих армий.
+    world([u, y, v]) {
+        const a = this.turn, c = Math.cos(a), s = Math.sin(a);
+        const b = this.fall * 1.48;
+        const h = u * Math.cos(b) - y * Math.sin(b);
+        return [this.x + this.direction * (c * h - s * v), .03 + Math.max(0, y * Math.cos(b) + u * Math.sin(b)), this.z + s * h + c * v];
+    }
+    face(local, color, lit = true) {
+        const points = local.map(p => this.world(p));
+        const n = normV(crossV(vSub(points[1], points[0]), vSub(points[2], points[0])));
+        // Двусторонние пластины. Нормаль ориентируем к камере.
+        const dir = dotV(n, [-points[0][0] / 20, .32, 1]) < 0 ? -1 : 1;
+        const key = dir * dotV(n, [-.48, .78, .39]);
+        const rim = Math.max(0, dir * dotV(n, [.34, .88, -.3]));
+        const shade = lit ? 0.46 + .56 * Math.max(0, key) + .46 * rim : 1;
+        const spec = lit ? Math.pow(Math.max(0, key), 18) * 48 + rim ** 6 * 60 + this.flash * 80 : 0;
+        const rgb = [16, 8, 0].map((shift, i) => Math.min(255, Math.round(((color >> shift) & 255) * shade + spec * [1, .82, .6][i]))).join(',');
+        const ps = points.map(p => this.stage.project(p));
+        this.faces.push({ points: ps, color: 'rgb(' + rgb + ')', depth: ps.reduce((s, p) => s + p[2], 0) / ps.length });
+    }
+    // Усечённый конус между двумя суставами, с овальным сечением.
+    limb(a, b, r, t, col, ratio = 1, n = 7) {
+        const axis = normV(vSub(b, a));
+        const u = normV(crossV(axis, Math.abs(axis[2]) < .9 ? [0, 0, 1] : [1, 0, 0]));
+        const v = crossV(axis, u);
+        const ring = (p, q) => Array.from({ length: n }, (_, i) => {
+            const f = (i + .5) * Math.PI * 2 / n;
+            return vAdd(p, vAdd(scaleV(u, q * Math.cos(f)), scaleV(v, q * ratio * Math.sin(f))));
+        });
+        const lo = ring(a, r), hi = ring(b, t);
+        for (let i = 0; i < n; i++) {
+            const j = (i + 1) % n;
+            this.face([lo[i], lo[j], hi[j], hi[i]], col);
         }
-        const physical = [0, 1, 5, 8, 12, 13, 17, 19, 21, 22].includes(k), magical = [2, 3, 4, 16, 18].includes(k);
-        const block = spec === 2 || (a === 1 && (physical || (magical && skill(p) === 1)));
-        const counter = false;
-        const factor = a === 0 ? 1 : a === 3 ? [1.6, 0, 0.8][spec] : a === 5 ? 0.7 : 0;
-        // Защита хранителей изменяет сам переход состояния. Отдельной
-        // проверки состава при входе или присвоении победы нет.
-        const divine = flags[i][DIVINE];
-        const penalty = k === 6 && !has(6) && spec !== 0 ? 0.2 : 1;
-        const damage = Math.round((p.v[1] + enemy.bonus) *
-            factor *
-            penalty *
-            (enemy.frost && !has(1) ? 0.1 : 1) *
-            (enemy.veil && divine ? 1.8 : 1) *
-            (has(7) && s.hp[i] < 0.3 * p.v[0] ? 2 : 1) *
-            (enemy.boss && enemy.q < 3 && has(enemy.q) ? [1.15, 1.25, 1.6][enemy.q] : 1));
-        const absorbed = enemy.veil && !divine ? Math.min(34, Math.max(0, damage - 1)) : 0;
-        const hit = Math.min(s.foe, damage - absorbed);
-        x.foe -= hit;
-        if (damage && has(5))
-            heal(i, Math.floor(Math.min(damage, hit) * 0.2));
-        if (factor && has(Defect.SelfHarm))
-            hurt(i, 2);
-        if (hit && has(Defect.Feedback))
-            hurt(i, Math.ceil(hit / 2));
-        const firstHp = x.hp.slice();
-        function hurt(j, v, direct = false) {
-            if (v <= 0 || !x.hp[j])
-                return 0;
-            const b = 1 << j;
-            if (x.mark & b) {
-                v *= 2;
-                x.mark &= ~b;
-            }
-            if (direct) {
-                if (is(s, j, Defect.Glass))
-                    v *= 2;
-                if (is(s, j, Defect.Vulnerable) && !(x.struck & b)) {
-                    v *= 2;
-                    x.struck |= b;
-                }
-                if (x.broken & b) {
-                    v *= 2;
-                    x.broken &= ~b;
-                }
-            }
-            const before = x.hp[j];
-            x.hp[j] = Math.max(0, before - v);
-            if (!x.hp[j] && is(s, j, 4) && !(x.ghost & b)) {
-                x.hp[j] = 1;
-                x.ghost |= b;
-            }
-            return before - x.hp[j];
+        this.face(lo, col);
+        this.face(hi, col);
+    }
+    draw() {
+        const ctx = this.stage.ctx;
+        ctx.lineWidth = .48;
+        ctx.lineJoin = 'round';
+        for (const f of this.faces.sort((a, b) => a.depth - b.depth)) {
+            ctx.beginPath();
+            for (const [x, y] of f.points)
+                ctx.lineTo(x, y);
+            ctx.closePath();
+            ctx.fillStyle = ctx.strokeStyle = f.color;
+            ctx.fill();
+            ctx.stroke();
         }
-        const target = i;
-        const immune = (k === 2 && is(s, target, 0)) ||
-            ((k === 3 || k === 16) && is(s, target, 1)) ||
-            ((k === 4 || k === 18) && is(s, target, 2)) ||
-            (k === 20 && divine);
-        if (x.foe > 0) {
-            if (a !== 5) {
-                if (k === 15)
-                    x.foe = Math.min(enemy.hp, x.foe + restHP(enemy.hp));
-                for (let j = 0; j < N; j++) {
-                    if (!x.hp[j] || spec === 2)
-                        continue;
-                    if (k === 12 ? j === i && (block || immune) : j !== target || block || immune)
-                        continue;
-                    const unit = team[j], bit = 1 << j;
-                    let amount = base(s.turn);
-                    if (k === 7)
-                        amount = Math.ceil(damage / 2);
-                    if (k === 8 && x.hp[j] < unit.v[0] * 0.3)
-                        amount = x.hp[j];
-                    if (k === 17 && s.ice[j])
-                        amount *= 2;
-                    if (k === 21 && x.foe <= enemy.hp / 2)
-                        amount *= 2;
-                    let lost = 0;
-                    for (let strike = 0; strike < (k === 19 ? 2 : 1); strike++) {
-                        lost += hurt(j, amount, true);
-                        if (amount && is(s, j, Defect.Bleed))
-                            hurt(j, 2);
-                    }
-                    if (k === 16) {
-                        x.ice[j] = 1;
-                        x.mark |= bit;
-                    }
-                    if (k === 18)
-                        x.spores[j] = 2;
-                    if (k === 20)
-                        x.curse = true;
-                    if (k === 5)
-                        x.foe = Math.min(enemy.hp, x.foe + lost);
-                    if (!x.hp[j])
-                        continue;
-                    if (k === 2 || (k === 22 && !is(s, j, 0)))
-                        x.burn[j] = 3;
-                    if (k === 3)
-                        x.ice[j] = 2;
-                    if (k === 4)
-                        x.virus[j] = 3;
-                    if (k === 9)
-                        x.curse = true;
-                    if (k === 10) {
-                        x.chain = true;
-                        x.last = j;
-                    }
-                    if (k === 11)
-                        x.mark |= bit;
-                    if (k === 14)
-                        x.mute[j] = 2;
-                }
+    }
+    build(side, time, run, stride, swing, hit, guard, heavy) {
+        const steel = side ? 0xcb5041 : 0x4496bf, trim = 0xe6b762, iron = 0xa7b7bf, dark = 0x323445, leather = 0x513b36;
+        const cloth = side ? 0x912732 : 0x1b546e;
+        const body = Math.sin(time * 3) * .016 + Math.abs(Math.sin(stride)) * .066 * run - .075 * swing;
+        const lean = run * .15 + .23 * swing - hit * .22;
+        const hip = [0, .91 + body, 0], neck = [lean, 1.52 + body, 0];
+        const chest = vAdd(hip, scaleV(vSub(neck, hip), .78));
+        // Два звена ноги. Стопа описывает дугу только на фазе переноса.
+        for (const sign of [-1, 1]) {
+            const joint = vAdd(hip, [0, 0, .135 * sign]);
+            const phase = stride + (sign > 0 ? 0 : Math.PI);
+            const foot = [sign * (.22 + .12 * swing) * (1 - run) + Math.cos(phase) * .46 * run, .11 + Math.max(0, Math.sin(phase)) * .28 * run, sign * .205];
+            const delta = vSub(foot, joint);
+            const knee = vAdd(vAdd(joint, scaleV(delta, .52)), scaleV(normV(crossV([0, 0, 1], delta)), Math.sqrt(Math.max(.004, .46 ** 2 - dotV(delta, delta) / 4))));
+            this.limb(joint, knee, .142, .105, dark);
+            this.limb(foot, knee, .087, .13, steel);
+            this.limb(vAdd(knee, [0, -.045, 0]), vAdd(knee, [0, .06, 0]), .135, .121, iron);
+            this.limb(vAdd(foot, [-.065, -.028, 0]), vAdd(foot, [.18, -.045, 0]), .1, .073, leather, 1.16);
+        }
+        this.limb(vAdd(hip, [0, -.11, 0]), vAdd(hip, [0, .15, 0]), .24, .17, cloth, 1.38);
+        this.limb(hip, chest, .19, .24, steel, 1.35, 9);
+        this.limb(chest, neck, .24, .135, iron, 1.36);
+        this.limb(vAdd(hip, [0, .038, 0]), vAdd(hip, [0, .106, 0]), .215, .218, leather, 1.36);
+        this.limb(vAdd(chest, [0, -.05, 0]), chest, .249, .256, trim, 1.35);
+        // Плащ из нескольких продольных складок.
+        for (let j = 0; j < 5; j++) {
+            const top = (i) => [lean - .13, neck[1] - .02, (i - 2.5) * .11];
+            const hem = (i) => [-.45 - run * .41 + Math.sin(i * 3 + time * 5) * .06, .55 + run * .26 + body + Math.cos(i * 2) * .05, (i - 2.5) * .16];
+            this.face([top(j), hem(j), hem(j + 1), top(j + 1)], j % 2 ? cloth : steel);
+        }
+        const head = (h) => [lean + .028, neck[1] + h, 0];
+        this.limb(head(.01), head(.26), .146, .193, steel, 1, 10);
+        this.limb(head(.255), head(.37), .19, .088, steel, 1, 10);
+        this.limb(head(.16), head(.225), .194, .197, dark, 1, 10);
+        this.limb(head(.225), head(.25), .202, .20, trim, 1, 10);
+        this.limb(vAdd(head(.066), [.158, 0, 0]), vAdd(head(.25), [.19, 0, 0]), .025, .036, trim);
+        this.limb(head(.345), vAdd(head(.49), [-.08, 0, 0]), .065, .047, trim);
+        this.limb(vAdd(head(.48), [-.08, 0, 0]), vAdd(head(.42), [-.34, 0, 0]), .075, .008, cloth);
+        for (const sign of [-1, 1]) {
+            const sword = sign === 1, raise = sword ? swing : guard;
+            const shoulder = vAdd(chest, [0, .06, sign * .32]);
+            const elbow = vAdd(shoulder, [-.11 + .42 * raise, -.294 + .30 * raise, sign * .05]);
+            const hand = vAdd(elbow, [.34, .06 + .09 * raise, -sign * .05]);
+            this.limb(shoulder, elbow, .116, .085, dark);
+            this.limb(elbow, hand, .105, .07, iron);
+            this.limb(vAdd(shoulder, [0, -.096, 0]), vAdd(shoulder, [0, .10, 0]), .17 + heavy, .111, steel);
+            this.limb(vAdd(shoulder, [0, -.108, 0]), vAdd(shoulder, [0, -.07, 0]), .176 + heavy, .17 + heavy, trim);
+            this.limb(vAdd(hand, [-.07, 0, 0]), vAdd(hand, [.07, 0, 0]), .09, .076, leather);
+            if (!sword) {
+                const shield = vAdd(hand, [.1, 0, -.06]);
+                this.limb(shield, vAdd(shield, [.08, 0, 0]), .315, .33, trim, 1, 10);
+                this.limb(vAdd(shield, [.08, 0, 0]), vAdd(shield, [.155, 0, 0]), .296, .21, steel, 1, 10);
+                this.limb(vAdd(shield, [.15, 0, 0]), vAdd(shield, [.225, 0, 0]), .094, .045, trim);
             }
-            for (let j = 0; j < N; j++) {
-                hurt(j, (s.burn[j] && spec !== 1 ? 2 : 0) + (s.virus[j] === 1 ? 8 : 0));
+            else {
+                const angle = 1.15 - swing * 1.41 + .15 * Math.sin(time * 3) + .14 * run;
+                const blade = (r) => vAdd(hand, [Math.cos(angle) * r, Math.sin(angle) * r, 0]);
+                const cross = [-Math.sin(angle) * .152, Math.cos(angle) * .152, 0];
+                this.limb(blade(-.19), blade(.14), .034, .036, trim);
+                this.limb(vSub(blade(.13), cross), vAdd(blade(.13), cross), .035, .035, trim);
+                this.limb(blade(.135), blade(.94), .073, .046, 0xd9e7f2, .45, 4);
+                this.limb(blade(.94), blade(1.1), .046, .003, 0xffffff, .45, 4);
+                this.face([blade(.15), vAdd(blade(.94), scaleV(cross, .24)), blade(1.1)], 0xe4f6ff, false);
             }
         }
-        // Туман действует независимо от блокирования и отмены активной атаки.
-        const drain = enemy.miasma && x.foe > 0 && !has(2)
-            ? Math.min(38, enemy.hp - x.foe) : 0;
-        x.foe += drain;
-        const continues = x.foe > 0 && x.turn < enemy.pattern.length;
-        for (let j = 0; j < N; j++) {
-            if (!x.hp[j])
+    }
+}
+function battlefield(us, them) {
+    const done = db.phase === 'end', result = clash(us, them);
+    const scout = db.phase === 'scout' || db.phase === 'pause';
+    const title = done ? (result.win ? 'Перевал удержан' : 'Оборона прорвана') : db.phase === 'pause' ? 'Судьба моста' : db.phase === 'reform' ? 'Враг меняет строй' : 'Бой на перевале';
+    return `<div class="theatre"><div class="battleTop"><div><label>Твой отряд · вес ${mass(us)}/10</label>
+ <strong id="sum0">${done ? fmt(result.ours) : scout ? strength(us) : 0}</strong></div>
+ <div><label>Янтарный перевал · ${done ? 'Итог' : scout ? 'Разведка' : 'Сила с учётом стихий'}</label><h1>${title}</h1></div>
+ <div><label>Враг · вес ${mass(them)}/${db.limit}</label><strong id="sum1">${done ? fmt(result.theirs) : scout ? strength(them) : 0}</strong></div></div>
+ <div class="arena battlefield ${db.phase}"><canvas id="ground" aria-label="Сражение двух отрядов на перевале"></canvas>
+ ${[us, them].map((group, side) => group.map((p, j) => `<div class="callSign side${side}" id="actor${side}-${j}">
+ ${portrait(p)}<div><b>${nameOf(p)}</b><small>${gene(p.gene, true)} ${p.power}${done ? ' → ' + fmt(p.power * (100 + bonus(p, side ? us : them))) : ' силы'}</small></div></div>`).join('')).join('')}
+ </div></div>`;
+}
+function playScene(entranceMs = 0) {
+    const canvas = $('ground');
+    const stage = new Stage3D(canvas), ctx = stage.ctx;
+    const groups = [team(), bellman(enemy, db.limit).team];
+    const scouting = db.phase === 'scout', breaking = db.phase === 'reform', done = db.phase === 'end', waiting = db.phase === 'pause';
+    const frozen = done || waiting || quiet(), won = clash(groups[0], groups[1]).win;
+    const fighters = groups.flatMap((group, side) => group.map((p, j) => ({
+        side, p, j, s: side ? -1 : 1, tag: $('actor' + side + '-' + j),
+        z: (j - (group.length - 1) / 2) * 1.75,
+        order: 2 * j + side
+    })));
+    const blows = fighters.slice().sort((a, b) => a.order - b.order);
+    const first = breaking ? 2.45 : 1.88;
+    const interval = scouting ? 0.66 : .96;
+    const last = first + (blows.length - 1) * interval;
+    const duration = last + (scouting ? 1.18 : 1.76);
+    const events = blows.map((a, i) => ({
+        a, b: fighters.filter(b => b.side !== a.side)[a.j % groups[1 - a.side].length],
+        at: first + i * interval,
+        points: a.p.power * (100 + bonus(a.p, groups[1 - a.side]))
+    }));
+    const caption = $('caption'), clock = $('clock');
+    let elapsed = 0, previous = performance.now(), next = 0;
+    const sums = [0, 0];
+    stopped = false;
+    function glow(x, y, r, color) {
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, '#fffae8');
+        g.addColorStop(.21, color);
+        g.addColorStop(1, color + '00');
+        ctx.fillStyle = g;
+        ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+    }
+    function burst(x, y, t, c, s) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = clamp01(1 - t * 2);
+        glow(x, y, stage.scale * (.78 + t), c);
+        ctx.translate(x, y);
+        ctx.strokeStyle = c;
+        ctx.shadowColor = c;
+        ctx.shadowBlur = 10;
+        ctx.lineWidth = stage.scale * .064;
+        ctx.beginPath();
+        ctx.moveTo(-s * stage.scale, -stage.scale * .92);
+        ctx.quadraticCurveTo(-s * stage.scale * .3, 0, s * stage.scale * .48, stage.scale * .24);
+        ctx.stroke();
+        for (let i = 0; i < 32; i++) {
+            const a = i * 2.39, r = stage.scale * t * (1.4 + (i % 7) * .51);
+            ctx.globalAlpha = clamp01(1 - t * 1.72);
+            ctx.lineWidth = 1 + i % 3;
+            ctx.strokeStyle = i % 3 ? c : '#fff8ca';
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r + 145 * t * t);
+            ctx.lineTo(Math.cos(a) * (r + 9), Math.sin(a) * (r + 9) + 145 * t * t);
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+    function draw(t) {
+        if (stage.w !== canvas.clientWidth || stage.h !== canvas.clientHeight)
+            stage.resize();
+        ctx.clearRect(0, 0, stage.w, stage.h);
+        const moving = !frozen;
+        const enter = curve((t - (breaking ? 0.48 : 0)) / 1.27);
+        const leave = curve((t - last - .21) / .85);
+        const now = moving ? t : 0;
+        stage.zoom = moving ? 1 + .065 * enter + .014 * Math.sin(t * 1.3) : 1;
+        const poses = fighters.map(f => {
+            const { s, j, p, tag, side } = f;
+            const own = events.find(e => e.a === f);
+            const since = t - own.at;
+            const wind = curve((since + .62) / .28) * (1 - curve((since + .34) / .20));
+            const swing = curve((since + .37) / .34) * (1 - curve((since - .04) / .41));
+            const threat = events.filter(e => e.b === f);
+            const hit = Math.max(0, ...threat.map(e => curve((t - e.at + .04) / .10) * (1 - curve((t - e.at - .08) / .37))));
+            const guard = Math.max(0, ...threat.map(e => curve((t - e.at + .52) / .38) * (1 - curve((t - e.at - .05) / .31))));
+            const win = side === 0 ? won : !won;
+            const fall = done ? (win ? 0 : 1) : !moving || scouting || win ? 0 : leave;
+            const advance = curve((since + .62) / .56) * (1 - curve((since - .08) / .53));
+            const d = moving ? blend(5.5, 1.42, enter) - advance * .49 + hit * .34 + wind * .18 + leave * (scouting ? 1.7 : win ? 0 : .32) : waiting ? 3.5 : done ? 2.6 : 2.1;
+            const lane = groups[side].length === 3 ? (j - 1) * 1.46 : f.z;
+            const z = lane + (moving ? advance * (own.b.z - lane) * .84 : 0);
+            // В точке контакта острие доходит до щита цели независимо от ряда.
+            const home = d - z * .78 * (1 - enter * .46) + Math.max(0, groups[side].length - 2) * .29;
+            const targetD = 1.42 - own.b.z * .42 + Math.max(0, groups[1 - side].length - 2) * .29;
+            const x = -s * blend(home, 1.66 - targetD, moving ? advance : 0);
+            const run = moving ? Math.sin(Math.PI * enter) : 0;
+            const knight = new Knight(stage, x, z, s, .25 + .08 * Math.sin(now * 1.8 + j) - .24 * swing, fall, hit);
+            knight.build(side, now + j * 2, run, now * 13 + j, swing - .61 * wind, hit, guard, p.kind === 1 ? 0.04 : 0);
+            const pos = stage.project([x, 2.25 - fall * 1.48, z]);
+            const anchor = stage.project([x, 1.2, z]);
+            return { f, x, z, knight, tag, pos, anchor, fall };
+        });
+        for (const a of poses) {
+            stage.shadow(a.x, a.z, .94);
+            const [x, y] = stage.project([a.x, 0, a.z]);
+            ctx.beginPath();
+            ctx.ellipse(x, y, stage.scale * .58, stage.scale * .16, 0, 0, Math.PI * 2);
+            ctx.strokeStyle = a.f.side ? '#ff8462ba' : '#83d9ffcc';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+        const boxes = [];
+        for (const a of poses.sort((a, b) => a.z - b.z)) {
+            a.knight.draw();
+            const { f } = a;
+            const spread = (f.j - (groups[f.side].length - 1) / 2) * 54;
+            let x = Math.max(62, Math.min(stage.w - 62, a.pos[0] + spread * f.s));
+            let y = Math.max(61, a.pos[1] - 4);
+            // Если соседние подписи сблизились, отодвигаем заднюю в сторону края.
+            for (const b of boxes)
+                if (Math.abs(x - b.x) < 124 && Math.abs(y - b.y) < 46)
+                    y = b.y + 47;
+            boxes.push({ x, y });
+            a.tag.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-100%)';
+            a.tag.style.opacity = a.fall > .8 ? '.73' : '1';
+        }
+        if (!moving)
+            return;
+        for (const e of events) {
+            const dt = t - e.at;
+            if (dt < 0 || dt > 1)
                 continue;
-            const bit = 1 << j, max = team[j].v[0];
-            if (continues && enemy.miasma && !is(s, j, 2))
-                hurt(j, 3);
-            if (continues && is(s, j, 8))
-                heal(j, Math.ceil(max * 0.05));
-            // Цена хода сохраняется и при добивании. Взаимная гибель не даёт победы.
-            if (is(s, j, Defect.Necrosis))
-                hurt(j, Math.ceil(max * 0.1));
-            if (is(s, j, Defect.Dependency)) {
-                if (healed & bit)
-                    x.drought &= ~bit;
-                else {
-                    if (s.drought & bit)
-                        hurt(j, Math.ceil(max * 0.15));
-                    x.drought ^= bit;
-                }
-            }
-            if (is(s, j, Defect.Deadline) && x.turn >= 5)
-                x.hp[j] = 0;
+            const a = poses.find(v => v.f === e.a), b = poses.find(v => v.f === e.b);
+            if (dt < .61)
+                burst(b.anchor[0] - e.a.s * stage.scale * .16, b.anchor[1], dt, colors[e.a.p.gene], e.a.s);
+            ctx.save();
+            ctx.globalAlpha = Math.min(1, (1 - dt) * 2);
+            ctx.textAlign = 'center';
+            ctx.lineWidth = 4;
+            ctx.font = 'bold 23px Segoe UI';
+            ctx.strokeStyle = '#161514';
+            const label = scouting ? elements[e.a.p.gene] : '+' + fmt(e.points);
+            const x = a.anchor[0] - e.a.s * stage.scale * .8, y = a.anchor[1] - dt * stage.scale * .85;
+            ctx.strokeText(label, x, y);
+            ctx.fillStyle = colors[e.a.p.gene];
+            ctx.fillText(label, x, y);
+            ctx.restore();
         }
-        return { absorbed, drain, target, counter, cancelled: a === 5, next: x, hit, firstHp, block, immune };
+        if (breaking && t < .62)
+            burst(stage.w * .5, stage.h * .74, t, '#ffa340', 1);
     }
-    // Лексикографический приоритет: победа, выжившие, HP, более ранний финиш.
-    function value(s) {
-        if (s.foe || !s.hp.some(Boolean))
-            return 0;
-        return WIN + s.hp.filter(Boolean).length * 20000 + sum(s.hp) * 10 + 9 - s.turn;
-    }
-    function keyOf(s) {
-        return [
-            s.turn,
-            s.foe,
-            s.cd,
-            s.last,
-            +s.chain,
-            +s.curse,
-            s.used,
-            s.mark,
-            s.ghost,
-            s.struck,
-            s.broken,
-            s.drought,
-            s.dispel,
-            ...s.hp,
-            ...s.tired,
-            ...s.ice,
-            ...s.burn,
-            ...s.spores,
-            ...s.virus,
-            ...s.mute,
-        ].join(',');
-    }
-    // Отключаем по одному активному эффекту на один ход, сохраняя исходные
-    // характеристики. Сравнение не меняет живой бой.
-    function geneImpact(s, c) {
-        const real = c === RETREAT ? null : step(s, c).next;
-        const changes = [];
-        const legal = moves(s).join();
-        flags.forEach((row, i) => row.forEach((enabled, j) => {
-            if (!enabled || (s.mute[i] && !flaw(j) && j !== DIVINE))
-                return;
-            row[j] = false;
-            try {
-                if (moves(s).join() !== legal || (real && keyOf(real) !== keyOf(step(s, c).next)))
-                    changes.push(names[team[i].n] + ' · ' + features[j] + ' — ' + effects[j]);
-            }
-            finally {
-                row[j] = true;
-            }
-        }));
-        return changes;
-    }
-    function solve(s) {
-        if (over(s))
-            return value(s);
-        const key = keyOf(s);
-        if (cache.has(key))
-            return cache.get(key);
-        let best = 0;
-        for (const code of moves(s))
-            best = Math.max(best, solve(step(s, code).next));
-        cache.set(key, best);
-        return best;
-    }
-    function path(start, greedy = false) {
-        let s = start;
-        const route = [];
-        while (!over(s)) {
-            let id = -1, best = -Infinity;
-            for (const c of moves(s)) {
-                const x = step(s, c).next;
-                const rating = greedy ? s.foe - x.foe + sum(x.hp) - sum(s.hp) : solve(x);
-                if (rating > best) {
-                    best = rating;
-                    id = c;
-                }
-            }
-            route.push(id);
-            s = step(s, id).next;
-        }
-        return { route, v: value(s) };
-    }
-    const canRetreat = (s) => !s.chain && (!enemy.binding || s.foe <= enemy.hp * 0.6);
-    return {
-        canRetreat,
-        keyOf,
-        geneImpact,
-        fresh,
-        moves,
-        reason,
-        step,
-        over,
-        solve,
-        path,
-        actor,
-        base,
-        value,
-    };
-}
-// Общий для всех отрядов устав. Учитываем потери именно в текущем бою.
-// Доля здоровья добавляет до 90 баллов.
-const RETREAT = -2;
-const victoryBase = [1000, 750, 400], retreatBase = [500, 250, 100];
-function planBattle(m, team, start, future) {
-    // Цепи запирают выход. В бастионах скверны и пустоты их разрывает урон.
-    const allowed = (s) => m.canRetreat(s);
-    const capacity = sum(team.map((p) => p.v[0]));
-    const count = start.hp.filter(Boolean).length;
-    const memo = new Map();
-    // Отступление — отдельное терминальное действие до ответа противника.
-    // При катаклизме отряд теряет всё. Ничья решается в пользу победы, затем меньшего числа ходов.
-    function terminal(end, escape) {
-        const classic = m.value(end);
-        if (!escape && !classic)
-            return { score: -1, end, code: -1, classic };
-        const alive = end.hp.filter(Boolean).length;
-        const losses = count - alive;
-        const base = (escape ? retreatBase : victoryBase)[losses];
-        const score = future
-            ? future(end.hp[0], escape)
-            : base + Math.round((90 * sum(end.hp)) / capacity);
-        return { score, end, code: escape ? RETREAT : -1, classic };
-    }
-    function better(a, b) {
-        return (!b ||
-            a.score > b.score ||
-            (a.score === b.score &&
-                ((a.end.foe === 0 && b.end.foe > 0) ||
-                    ((a.end.foe === 0) === (b.end.foe === 0) && a.end.turn < b.end.turn))));
-    }
-    // V(s) = max{U(отход), max V(T(s,a))}. Параллельно считаем прежний эталон
-    // для проверки достижимости победы. Он не участвует в выборе приказов.
-    function solve(s) {
-        if (m.over(s))
-            return terminal(s, false);
-        const key = m.keyOf(s), known = memo.get(key);
-        if (known)
-            return known;
-        let best = allowed(s) ? terminal(s, true) : null;
-        let classic = 0;
-        for (const code of m.moves(s)) {
-            const candidate = solve(m.step(s, code).next);
-            classic = Math.max(classic, candidate.classic);
-            if (better(candidate, best))
-                best = { ...candidate, code };
-        }
-        const result = { ...best, classic };
-        memo.set(key, result);
-        return result;
-    }
-    const compact = (b) => ({
-        score: b.score,
-        hp: b.end.hp,
-        turn: b.end.turn,
-        outcome: b.score < 0 ? 'Поражение' : b.end.foe ? 'Отступление' : 'Победа',
-    });
-    const root = solve(start);
-    const steps = [];
-    let s = start;
-    while (!m.over(s)) {
-        const best = solve(s);
-        // Для разбора сохраняем лучший итог ПОСЛЕ каждого альтернативного первого действия.
-        const options = m.moves(s).map((c) => {
-            const { hit, next } = m.step(s, c);
-            return { c, hit, ...compact(solve(next)) };
-        });
-        if (allowed(s))
-            options.push({ c: RETREAT, hit: 0, ...compact(terminal(s, true)) });
-        const chosen = options.find((o) => o.c === best.code);
-        const others = options.filter((o) => o !== chosen).sort((a, b) => b.score - a.score);
-        const alternative = others
-            .filter((o) => o.hit > chosen.hit && o.score < chosen.score)
-            .sort((a, b) => b.hit - a.hit)[0] ||
-            others.find((o) => o.score < chosen.score) ||
-            others[0];
-        const genes = m.geneImpact(s, best.code);
-        if (best.code === RETREAT && !best.classic) {
-            // Даже при отходе показываем ограничения, исключившие приказы на этом ходу.
-            for (let j = 0; j < team.length; j++)
-                if (s.hp[j] && !m.moves(s).some((c) => c >= 0 && unitIndex(c) === j)) {
-                    const why = m.reason(s, j, 0);
-                    if (why)
-                        genes.push(names[team[j].n] + ' · ' + why);
-                }
-        }
-        // Для каждой ветви сохраняем только цепочку кодов из уже найденной политики.
-        // Дерево расчёта не попадает в localStorage.
-        const branches = options.map((o) => {
-            const route = [o.c];
-            if (o.c !== RETREAT) {
-                let cursor = m.step(s, o.c).next;
-                while (!m.over(cursor)) {
-                    const action = solve(cursor).code;
-                    route.push(action);
-                    if (action === RETREAT)
-                        break;
-                    cursor = m.step(cursor, action).next;
-                }
-            }
-            return { ...o, route };
-        });
-        steps.push({ turn: s.turn, chosen, alternative, genes, branches });
-        if (best.code === RETREAT)
-            break;
-        s = m.step(s, best.code).next;
-    }
-    memo.clear();
-    return { start, steps, best: root.classic, final: compact(root) };
-}
-// Внешняя задача Беллмана: каким бойцом пройти очередной зал?
-// Внутренняя: какими приказами получить наилучшее продолжение похода?
-// Между дуэлями переносим только HP. Более низкое HP иногда включает Берсерка,
-// поэтому сохраняем ВСЕ достижимые остатки, а не только наибольший.
-// Общий кэш допустим только для серии с неизменной популяцией.
-function planDungeon(team, round, cache = new Map(), summary = false) {
-    if (team.length !== 3 ||
-        new Set(team.map((p) => p.uid)).size !== 3)
-        throw Error('Нужны три разных бойца');
-    const enemies = [0, 1, 2].map((j) => enemyAt(round + j));
-    const models = enemies.map((e) => team.map((p) => rulesFor([p], e)));
-    function reachable(j, i, h) {
-        const key = [round + j, team[i].uid, h].join();
-        if (cache.has(key))
-            return cache.get(key);
-        const m = models[j][i], visited = new Set(), wins = new Set();
-        let withdraw = -1;
-        function walk(s) {
-            if (m.over(s)) {
-                if (!s.foe && s.hp[0] > 0)
-                    wins.add(s.hp[0]);
-                return;
-            }
-            const k = m.keyOf(s);
-            if (visited.has(k))
-                return;
-            visited.add(k);
-            if (m.canRetreat(s))
-                withdraw = Math.max(withdraw, s.hp[0]);
-            for (const c of m.moves(s))
-                walk(m.step(s, c).next);
-        }
-        walk(m.fresh([h]));
-        const result = { wins: [...wins], withdraw };
-        cache.set(key, result);
-        return result;
-    }
-    const memo = new Map();
-    function value(j, hp, i, h, escape) {
-        const next = hp.slice();
-        next[i] = h;
-        if (escape)
-            return 200 + sum(next);
-        const continuation = j === 2 ? sum(next) : solve(j + 1, next).score;
-        // Устав запрещает предпочесть неизбежное поражение безопасному выходу
-        // ради баллов за уже пройденные залы.
-        return continuation < 0 ? -1 : 1000 + continuation;
-    }
-    function solve(j, hp) {
-        const key = [j, ...hp].join();
-        if (memo.has(key))
-            return memo.get(key);
-        const options = hp.map((h, i) => {
-            const { wins, withdraw } = reachable(j, i, h);
-            let v = withdraw < 0 ? -1 : value(j, hp, i, withdraw, true);
-            for (const rest of wins)
-                v = Math.max(v, value(j, hp, i, rest, false));
-            return v;
-        });
-        const score = Math.max(...options), result = { slot: options.indexOf(score), score, options };
-        memo.set(key, result);
-        return result;
-    }
-    const hp = team.map((p) => p.v[0]), score = solve(0, hp).score;
-    const battles = [];
-    // Жадный вариант минимизирует потерю HP только в первом зале.
-    // Все последующие назначения для сравнения по-прежнему оптимальны.
-    const losses = hp.map((h, i) => {
-        const wins = reachable(0, i, h).wins;
-        return wins.length ? h - Math.max(...wins) : Infinity;
-    });
-    const greedy = losses.indexOf(Math.min(...losses));
-    const local = Number.isFinite(losses[greedy])
-        ? value(0, hp, greedy, hp[greedy] - losses[greedy], false) : -1;
-    if (summary)
-        return { score, hp, battles, type: score >= 3000 ? 'Победа' : '',
-            first: solve(0, hp).slot, local };
-    for (let j = 0; j < 3; j++) {
-        const { slot, options, score: expected } = solve(j, hp), m = models[j][slot];
-        const policy = planBattle(m, [team[slot]], m.fresh([hp[slot]]), (h, escape) => value(j, hp, slot, h, escape));
-        if (policy.final.score !== expected)
-            throw Error('Расхождение при восстановлении маршрута');
-        battles.push({
-            slot,
-            options,
-            enemy: enemies[j],
-            before: hp.slice(),
-            policy,
-            best: policy.best,
-        });
-        hp[slot] = policy.final.outcome === 'Поражение' ? 0 : policy.final.hp[0];
-        if (policy.final.outcome !== 'Победа')
-            break;
-    }
-    return { score, hp, battles, local, greedy, greedyLoss: losses[greedy], type: battles[battles.length - 1].policy.final.outcome };
-}
-function specialCast(p, s, a) {
-    const role = skill(p);
-    const banner = (el, label) => {
-        if (el)
-            el.insertAdjacentHTML('beforeend', `<span class="casting spell${role}">${classIcon(p)}<b>${label}</b></span>`);
-    };
-    const labels = classes.map((c) => c[1]);
-    if (role === 0)
-        banner(document.querySelector('.arena .fighter:last-child'), labels[role]);
-    else
-        s.hp.forEach((v, j) => {
-            if (!v)
-                return;
-            const gain = a.firstHp[j] - v;
-            const text = gain
-                ? (gain > 0 ? '+' : '') + gain + ' HP'
-                : role === 1
-                    ? s.spores[j] || active(session.team[j], Defect.Unhealable)
-                        ? 'Нет лечения'
-                        : 'Полное HP'
-                    : labels[role];
-            banner(document.querySelector('[data-do="unit:' + j + '"]'), text);
-        });
-}
-function bar(n, max) {
-    return `<div class="bar"><i style="width:${(100 * n) / max}%"></i><b>${n} / ${max} HP</b></div>`;
-}
-// Символы приёмов встроены в страницу и работают без сети.
-function glyph(action) {
-    const symbols = [
-        '',
-        '<path d="M7 25 24 6l9-2-2 9-19 17M5 22l11 11M5 34l5-6M15 22 28 9"/>',
-        '<path d="M19 3 33 8v9q0 11-14 18Q5 28 5 17V8Z"/><path d="M19 8v21M10 13l9-3 9 3"/>',
-        '<circle cx="19" cy="19" r="15"/><path d="m19 5 9 14-9 14-9-14Z M5 19h28"/><circle cx="19" cy="19" r="3"/>',
-        '<path d="M19 3C15 12 7 17 7 24a12 12 0 0 0 24 0C31 17 23 12 19 3Z M12 24q1 6 6 6 M19 15v9 M15 20h8"/>',
-    ];
-    return `<svg class="symbol" viewBox="0 0 38 38" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${symbols[action]}</svg>`;
-}
-const waitBeat = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
-// Модель считает обе части хода вместе. Отображаем их по очереди, без второго расчёта урона.
-async function playTurn(i) {
-    if (busy || view !== 'road')
-        return;
-    const s = room();
-    if (!model.moves(s).includes(i))
-        return;
-    const u = model.actor(s, i), p = session.team[u], a = model.step(s, i), x = a.next, f = session.enemy;
-    const action = moveIndex(i), kind = f.pattern[s.turn], move = a.cancelled ? 'Приём отменён' : attacks[kind][0];
-    const foeBefore = foeView(f, s);
-    const left = document.querySelector('.fighter'), right = document.querySelector('.fighter:last-child');
-    const center = document.querySelector('.arena .center');
-    const lowMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const beat = (ms) => combatDelay(lowMotion ? ms * 0.38 : ms);
-    const arena = center.parentElement;
-    const gap = right.getBoundingClientRect().left - left.getBoundingClientRect().left;
-    const reach = gap - left.querySelector('.pet').getBoundingClientRect().height * 0.74;
-    left.style.setProperty('--reach', reach + 'px');
-    right.style.setProperty('--reach', -reach + 'px');
-    arena.classList.add('inTurn');
-    const title = (actor, label, sub = '') => {
-        center.innerHTML = `<small>${actor}</small><h2>${label}</h2><p>${sub}</p>`;
-    };
-    const impact = (side, hp, max, text, style) => {
-        side.querySelector('.bar').outerHTML = bar(hp, max);
-        side.classList.add(style);
-        if (!lowMotion && (style === 'wound' || style === 'safe')) {
-            const sparkColor = style === 'safe'
-                ? '#9aeaff'
-                : side === right
-                    ? '#ffcd6a'
-                    : kind === 4
-                        ? elements[session.q][1]
-                        : '#ff735b';
-            side.style.setProperty('--hit', sparkColor);
-            const burst = document.createElement('div');
-            burst.className = 'burst';
-            burst.setAttribute('aria-hidden', 'true');
-            for (let j = 0; j < 14; j++) {
-                const ray = document.createElement('i');
-                ray.style.transform = 'rotate(' + (j * 360) / 14 + 'deg)';
-                ray.style.width = (j % 2 ? 54 : 88) + 'px';
-                burst.append(ray);
-            }
-            side.append(burst);
-        }
-        const n = document.createElement('span');
-        n.className = 'float ' + style;
-        n.textContent = text;
-        side.append(n);
-    };
-    const app = id('app');
-    busy = true;
-    app.setAttribute('aria-busy', 'true');
-    try {
-        const life = a.firstHp[u];
-        title(names[p.n] + ' · Беллман', action === 4 ? 'Пропуск · ' + model.reason(s, u, 0) : actionName(p, action));
-        if (action === 3)
-            specialCast(p, s, a);
-        if (action === 5)
-            right.insertAdjacentHTML('beforeend', `<span class="casting spell2">${icon('bolt')}<b>Срыв чар</b></span>`);
-        if (action !== 4 && (action !== 3 || skill(p) !== 1))
-            left.classList.add('cast', 'cast' + (action === 1 ? 2 : 1));
-        await beat(450);
-        if (view !== 'road' || room() !== s)
+    function frame(ms) {
+        if (!canvas.isConnected)
             return;
-        if (a.hit)
-            impact(right, Math.max(0, foeBefore.hp - a.hit), foeBefore.max, '−' + a.hit + (a.absorbed ? ' · Пелена −' + a.absorbed : ''), 'wound');
-        if (life > s.hp[u])
-            impact(left, life, p.v[0], '+' + (life - s.hp[u]), 'safe');
-        if (life < s.hp[u])
-            impact(left, life, p.v[0], '−' + (s.hp[u] - life), 'wound');
-        if (!x.foe || !life) {
-            if (x.hp[u] < life)
-                impact(left, x.hp[u], p.v[0], '−' + (life - x.hp[u]), 'wound');
-            if (!x.hp[u])
-                left.classList.add('fallen');
-            title('Бой окончен', x.hp.some(Boolean) && !x.foe ? 'Победа' : 'Поражение');
-            if (!x.foe)
-                right.classList.add('fallen');
-            await beat(950);
-            if (view !== 'road' || room() !== s)
-                return;
-        }
-        else {
-            await beat(660);
-            if (view !== 'road' || room() !== s)
-                return;
-            // Тряска и замах управляют одной трансформацией. Завершаем реакцию до ответа.
-            right.classList.remove('wound');
-            left.classList.remove('cast', 'cast' + (action === 1 ? 2 : 1));
-            arena.classList.add('enemyTurn');
-            const recovered = x.foe - (s.foe - a.hit);
-            const blocked = a.block || a.immune;
-            title('Ход противника', move, a.cancelled
-                ? 'Срыв чар'
-                : blocked
-                    ? 'Защита'
-                    : kind === 15
-                        ? '+' + recovered + (a.drain ? ' HP · Туман' : ' HP')
-                        : 'Урон до защиты · ' + strikeLabel(kind, model.base(s.turn)));
-            if (!a.cancelled && kind !== 15 && kind !== 6) {
-                right.style.setProperty('--aura', kind === 4 ? elements[session.q][1] : kind === 1 ? '#ff433b' : '#ff8849');
-                right.classList.add('retaliate');
-            }
-            if (blocked)
-                left.insertAdjacentHTML('beforeend', '<div class="ward">' + glyph(2) + '</div>');
-            await beat(kind === 15 ? 470 : 720);
-            if (view !== 'road' || room() !== s)
-                return;
-            if (recovered > 0)
-                impact(right, x.foe, f.hp, '+' + recovered + (a.drain ? ' HP · Туман' : ' HP'), 'safe');
-            for (let j = 0; j < x.hp.length; j++)
-                if (j !== u && (a.firstHp[j] !== x.hp[j] || a.target === j)) {
-                    const delta = x.hp[j] - a.firstHp[j];
-                    const card = app.querySelector('[data-do="unit:' + j + '"]');
-                    card?.insertAdjacentHTML('beforeend', `<span class="redirect">${a.target === j ? 'Провокация · ' : ''}${delta > 0 ? '+' : ''}${delta} HP</span>`);
-                }
-            const loss = life - x.hp[u];
-            impact(left, x.hp[u], p.v[0], loss
-                ? (loss < 0 ? '+' : '−') + Math.abs(loss)
-                : blocked
-                    ? 'Блок'
-                    : kind === 15
-                        ? 'Передышка'
-                        : 'Без урона', loss ? 'wound' : 'safe');
-            if (a.cancelled)
-                title('Срыв чар', 'Приём отменён');
-            else if (a.target !== u)
-                title('Провокация', names[session.team[a.target].n], a.immune ? 'Иммунитет' : 'Перехват атаки');
-            else if (kind !== 15 && x.hp[u])
-                title('Ход противника', move, loss
-                    ? (loss < 0 ? '+' : '−') + Math.abs(loss) + ' HP'
-                    : blocked
-                        ? 'Заблокировано'
-                        : 'Нет урона');
-            x.hp.forEach((hp, j) => {
-                if (!hp && s.hp[j])
-                    app.querySelector('[data-do="unit:' + j + '"]')?.classList.add('knocked');
-            });
-            if (!x.hp[u])
-                left.classList.add('fallen');
-            if (x.turn >= f.pattern.length)
-                title('Катаклизм', 'Время вышло');
-            else if (!x.hp[u])
-                title('Итог хода', 'Боец выбыл');
-            await beat(910);
-            if (view !== 'road' || room() !== s)
-                return;
-        }
-    }
-    finally {
-        if (view === 'road' && room() === s) {
-            busy = false;
-            app.removeAttribute('aria-busy');
-            advancePlan(i);
-        }
-    }
-}
-const paths = {
-    heart: 'M12 21 3 12C-2 5 7 0 12 7c5-7 14-2 9 5Z M5 12h4l2-4 2 8 2-4h4',
-    soul: 'M12 2C14 9 21 8 19 16a7 7 0 0 1-14-2Q5 9 8 8l1 4Z M12 13q6 6 0 8-6-2 0-8',
-    ash: 'M3 19 9 13l3 2 3-4 6 8ZM8 10l2-3m4 0 2-4M5 6l1-2m13 7 1-2',
-    sword: 'M4 20 19 5l2-2-1 6-10 10M5 13l6 6M3 19l2 2',
-    shield: 'M12 2 21 6v5q0 7-9 11Q3 18 3 11V6Z M12 5v13M7 9h10',
-    wing: 'M3 20Q0 6 21 3l-5 5h-5l7 1-5 4H8l4 2-4 3H5Z',
-    bolt: 'M14 2 4 14h7l-1 8 10-13h-7Z',
-    seal: 'M12 2 21 8l-3 12H6L3 8ZM7 14l5-6 5 6M12 8v10',
-    eye: 'M1 12Q12-2 23 12 12 26 1 12ZM8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0',
-    gene: 'M6 2c0 12 12 8 12 20M18 2c0 12-12 8-12 20M7 5h10M9 9h6M9 15h6M7 19h10',
-    fire: 'M12 2c1 7-8 7-8 13a8 8 0 0 0 16 0q0-5-3-7l-2 4ZM12 14q-6 6 0 8 6-2 0-8',
-    ice: 'M12 1v22M3 7l18 10M3 17 21 7M8 3l4 4 4-4M8 21l4-4 4 4M3 11l4-2-1-4M18 19l-1-4 4-2M3 13l4 2-1 4M18 5l-1 4 4 2',
-    toxin: 'M8 3h8M10 3v7L3 20q9 3 18 0l-7-10V3M7 15h10m-5 3h1',
-    fang: 'M4 5q8 6 16 0l-4 15-3-10h-2L8 20Z',
-    smash: 'M5 5l4-3 12 10-4 5ZM11 11l-9 9 3 2 9-9M4 9l-2 2m15 8-2 2',
-    mirror: 'M12 2 20 12 12 22 4 12ZM10 13l5-5m-4 8 4-4',
-    skull: 'M7 16Q2 15 3 10a9 8 0 0 1 18 0q1 5-4 6v5H7ZM7 10l3 2H7Zm10 0-3 2h3ZM10 18v3m4-3v3',
-    moon: 'M18 3A10 10 0 1 0 21 17 10 10 0 0 1 18 3ZM16 9h6m-3-3v6',
-    link: 'M10 7l3-3a5 5 0 0 1 7 7l-3 3M7 10l-3 3a5 5 0 0 0 7 7l3-3M8 16l8-8',
-    target: 'M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0M12 1v7m0 8v7M1 12h7m8 0h7',
-    storm: 'M3 7h12Q21 7 18 3M2 12h18q4 0 2-4M6 17h9q5 1 0 5',
-    pierce: 'M3 21 21 3l-3 8-2-3-4-1ZM6 4l4 4m6 6 4 4M3 8l3 3m7 7 3 3',
-    chest: 'M2 10q0-6 5-6h10q5 0 5 6v10H2ZM2 11h20M10 10h4v5h-4ZM6 5v15M18 5v15',
-    camp: 'M2 20 14 3M22 20 10 3M12 12l6 8H6ZM2 20h20',
-    crown: 'M3 6l5 4 4-7 4 7 5-4-3 12H6ZM6 21h12',
-    gate: 'M3 21V4h4v4h3V4h4v4h3V4h4v17h-6v-6a3 3 0 0 0-6 0v6Z',
-    drop: 'M12 2Q5 12 5 15a7 7 0 0 0 14 0Q19 11 12 2ZM8 15q0 3 3 3',
-    star: 'M12 1l3 8 8 3-8 3-3 8-3-8-8-3 8-3Z',
-    hide: 'M3 3l18 18M4 9l-2 3q6 8 13 6M9 6q7-2 13 6l-3 3',
-    bell: 'M3 18h18q-3-2-3-8a6 6 0 0 0-12 0q0 6-3 8M10 21h4M12 2v2',
-    bone: 'M6 3a2 2 0 1 0-3 3q-1 4 4 3l8 8q-1 5 3 4a2 2 0 1 0 3-3q1-4-4-3L9 7q1-5-3-4Z',
-    leaf: 'M4 21 15 10M6 19Q1 8 21 3 19 23 6 19ZM10 15l6 1',
-    cross: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z',
-    hour: 'M5 3h14M5 21h14M7 3q0 7 5 9-5 3-5 9M17 3q0 7-5 9 5 3 5 9',
-    chain: 'M5 5l14 14M17 3l4 4-5 5-4-4ZM7 21l-4-4 5-5 4 4Z',
-};
-const colors = {
-    heart: '#d69185',
-    fire: '#e29c6e',
-    ice: '#96bccb',
-    shield: '#b8cbd1',
-    toxin: '#bdc68c',
-    sword: '#dbba81',
-    soul: '#dcb679',
-    bolt: '#f5cc84',
-    wing: '#b7ccb2',
-};
-const guides = {
-    heart: 'Здоровье · полностью восстанавливается после похода',
-    sword: 'Атака',
-    shield: 'Блок физического удара',
-    bolt: 'Срыв чар',
-    gene: 'Наследование',
-    soul: 'Стойкость ковена',
-};
-function icon(k, tip = '', color = '') {
-    const label = tip || guides[k] || '';
-    return `<svg class="sig" ${label ? 'data-tip="' + label + '" aria-label="' + label + '" tabindex="0"' : ''} style="color:${color || colors[k] || 'currentColor'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[k] || paths.star}"/></svg>`;
-}
-const geneIcons = [
-    'fire',
-    'ice',
-    'toxin',
-    'star',
-    'hide',
-    'drop',
-    'smash',
-    'sword',
-    'heart',
-    'bolt',
-    'sword',
-    'moon',
-    'hour',
-    'hour',
-    'sword',
-    'heart',
-    'eye',
-    'drop',
-    'bolt',
-    'fang',
-    'shield',
-    'drop',
-    'target',
-    'eye',
-    'fang',
-    'bone',
-    'link',
-    'bone',
-    'mirror',
-    'hour',
-    'skull',
-];
-const statIcons = ['heart', 'sword'];
-function badge(i, hidden = false) {
-    const color = hidden
-        ? '#c3afdc'
-        : flaw(i)
-            ? defectColors[severity(i)]
-            : ['#ff9b60', '#82dcff', '#b3dc72', '#9beaaf', '#ff9fb8', '#ffd375', '#a4bcff'][i % 7];
-    return `<span class="trait" style="color:${color}" tabindex="0" data-tip="${hidden ? 'Скрытый признак · ' : ''}${flaw(i) ? defectLabels[severity(i)] + ' дефект · ' : ''}${effects[i]}">${icon(geneIcons[i], features[i] + ' · ' + effects[i], color)}${features[i]}${hidden ? ' ◇' : ''}</span>`;
-}
-function classIcon(p) {
-    const [name, move, desc, color, path] = classes[skill(p)];
-    return `<svg class="sig roleSig" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="color:${color}" data-tip="${move} · ${desc}" aria-label="${name}"><path d="${path}"/></svg>`;
-}
-function classLabel(p, full = false) {
-    const [name, move, , color] = classes[skill(p)];
-    return `<span class="roleLabel" style="color:${color}" data-tip="${actionHint(p, 3)}">${classIcon(p)} ${move}</span>`;
-}
-function tip(e) {
-    const el = e.target.closest('[data-tip]'), box = id('hint');
-    box.hidden = !el;
-    if (!el)
-        return;
-    const dialog = el.closest('dialog');
-    (dialog || document.body).append(box);
-    box.textContent = el.dataset.tip;
-    const r = el.getBoundingClientRect();
-    box.style.left = Math.max(8, Math.min(innerWidth - box.offsetWidth - 8, r.left)) + 'px';
-    box.style.top =
-        (r.top > box.offsetHeight + 12 ? r.top - box.offsetHeight - 8 : r.bottom + 8) + 'px';
-}
-document.addEventListener('mouseover', tip);
-document.addEventListener('focusin', tip);
-document.addEventListener('mouseout', () => (id('hint').hidden = true));
-document.addEventListener('focusout', () => (id('hint').hidden = true));
-function foeView(e, s) {
-    const first = e.second != null && s.foe > e.hp / 2;
-    return {
-        name: e.second == null ? e.title : first ? 'Дозорный I' : 'Дозорный II',
-        art: first ? e.art : (e.second ?? e.art),
-        hp: s.foe - (first ? e.hp / 2 : 0),
-        max: e.second == null ? e.hp : e.hp / 2,
-    };
-}
-function actIcon(p, a, label) {
-    return a === 3 ? classIcon(p) : icon(['sword', 'shield', 'drop', '', 'hour', 'bolt'][a], label);
-}
-// Карточки используют те же данные, что и приказы в дуэли.
-function moveList(p) {
-    const skillId = skill(p);
-    const special = [
-        'Сквозь защиту · ' + Math.round(1.6 * p.v[1]),
-        '+' + Math.ceil(.3 * p.v[0]) + ' HP, снимает ожог',
-        'Защита и удар · ' + Math.round(.8 * p.v[1]),
-    ][skillId];
-    const row = (a, description, interval, disabled = false) => `<div class="moveInfo${disabled ? ' blockedMove' : ''}">
-      ${actIcon(p, a, actionHint(p, a))}<div><b>${actionName(p, a)}</b><span>${description}</span>
-      <small>${interval}</small></div></div>`;
-    const blocked = active(p, Defect.Aggression), amnesia = active(p, Defect.Amnesia);
-    const once = amnesia ? 'Недоступен · Амнезия' : 'Раз за дуэль';
-    const healing = active(p, Defect.Unhealable) ? 'Только снятие ожога' :
-        active(p, Defect.Cursed) ? '−' + Math.ceil(.3 * p.v[0]) + ' HP · Проклятая кровь' : special;
-    return `<div class="moveList">${row(0, 'Базовый урон · ' + p.v[1], 'Каждый ход')}
-    ${row(1, skillId === 1 ? 'Отменяет физ. урон и стихии' : 'Отменяет физ. урон', blocked ? 'Недоступен · Агрессия' : active(p, Defect.Memory) ? 'Раз в 3 хода · Плохая память' : 'Раз в 2 хода', blocked)}
-    ${row(3, skillId === 1 ? healing : special, once, amnesia)}
-    ${active(p, 9) ? row(5, 'Отмена чар и удар ×0,7', once, amnesia) : ''}</div>`;
-}
-function badges(s, i) {
-    const flags = [
-        s.broken & (1 << i) ? 'Щит сломан ×2' : '',
-        s.drought & (1 << i) ? 'Без лечения · 1/2' : '',
-        s.tired[i] ? 'Усталость ' + s.tired[i] : '',
-        s.burn[i] ? 'Ожог ' + s.burn[i] : '',
-        s.spores[i] ? 'Споры · без лечения ' + s.spores[i] : '',
-        s.virus[i] ? 'Яд ' + s.virus[i] : '',
-        s.ice[i] ? 'Лёд ' + s.ice[i] : '',
-        s.mute[i] ? 'Молчание ' + s.mute[i] : '',
-        s.mark & (1 << i) ? 'Метка ×2' : '',
-        s.chain && s.last === i ? 'Цепи' : '',
-    ];
-    return flags.filter(Boolean).join(' · ');
-}
-function timeline() {
-    const t = session, s = room();
-    return `<div class="queue tactics">${t.enemy.pattern
-        .map((k, j) => {
-        const [name, style, , type, effect] = attacks[k];
-        return `<div class="slot ${j === s.turn ? 'current' : j < s.turn ? 'past' : ''}" data-tip="${effect} · ${type}"><small>${j === s.turn ? 'Сейчас' : 'Ход ' + (j + 1)}</small>${icon(style, effect)}<b>${name}</b><span>${k === 15 ? '+' + restHP(t.enemy.hp) + ' HP' : model.base(j) ? '−' + strikeLabel(k, model.base(j)) : type}</span></div>`;
-    })
-        .join('')}<div class="end" data-tip="После последнего хода выживший враг победит бойца">${icon('skull', 'Катаклизм')}<small>Предел</small></div></div>`;
-}
-const roles = ['Урон', 'Восстановление', 'Защита'];
-function activeList(p) {
-    return features.map((_, j) => j).filter((j) => active(p, j));
-}
-function skillNotes(p) {
-    const has = (j) => active(p, j);
-    const links = [];
-    if (has(Defect.Cursed) && [5, 8].some(has))
-        links.push('Проклятая кровь мешает восстановлению HP.');
-    return links.map((x) => `<p class="linkNote">${x}</p>`).join('');
-}
-function abilityRows(p) {
-    return (activeList(p)
-        .map((j) => `<div class="geneLine">${badge(j)}<span>${effects[j]}</span></div>`)
-        .join('') + skillNotes(p));
-}
-function combatCodex() {
-    const groups = [['Преимущества', goodGenes], ...defectLabels.map((label, i) => [label + ' дефект', defectGenes.filter(g => severity(g) === i)])];
-    popup(`${charter()}<h2>Боевые гены · ${features.length}</h2><p>Любое существо может унаследовать любой ген. Основатель проявляет одно преимущество. Каждое поколение открывает ещё одно, до пяти. Выбор доступен в карточке генома при сборе отряда. Недостатки действуют без ограничения. Безмолвие подавляет преимущества, но сохраняет дефекты и право пробить финальную печать.</p>
-  <p>Одна копия нужна для доминантного признака, две — для рецессивного. Изучай родословные в ковене.</p>
-  ${groups
-        .map(([title, ids], i) => `<details ${!i ? 'open' : ''}><summary>${title} · ${ids.length}</summary>${table(['Признак', 'Копии', 'Правило'], ids.map((j) => [badge(j), dominant(j) ? '1+' : '2', effects[j]]))}</details>`)
-        .join('')}
-  <h3>Божественная сила</h3><p>Если потомок получает Огненную кровь и Вечную мерзлоту, открывается Божественная сила. Активируй её в геноме перед финалом.</p>`);
-}
-function fieldCard(p, i) {
-    return `<article class="fieldCard ${session.s.hp[i] ? '' : 'unfit'}">${!session.s.hp[i] ? '<strong>Выбыл</strong>' : ''}
-  <div class="identity">${pet(p.n)}<div><small>${roles[skill(p)]}</small><h2>${identity(p)}</h2>${classLabel(p)}</div></div>
-  ${bar(session.s.hp[i], p.v[0])}
-  <div class="fieldStats">${p.v
-        .slice(1)
-        .map((v, j) => icon(statIcons[j + 1]) + ' ' + v)
-        .join('　')}</div>
-  <div class="signature">${classIcon(p)} <b>${skillName(p)}</b> · раз за бой<br>${classes[skill(p)][2]}</div>
-  ${abilityRows(p)}
-  </article>`;
-}
-function prepareScreen() {
-    const t = session;
-    return `<div class="line"><h2>${realms[t.q]} · состав отряда</h2>${btn('cancel', 'Изменить состав')}</div>
- <div class="line commit"><div id="launchStatus">HP сохраняется между залами. Приёмы обновляются.<br>${!t.round ? 'Тренировка · стойкость не расходуется. Пробуй любые составы.' : 'Победа возвращает 1 стойкость. Отход стоит 1, поражение — 2.'}</div>${btn('launch', 'Начать поход →', 'gold')}</div>
- <div class="squadRow">${t.roster.map((p) => `<div class="duelist">${pet(p.n)}<div><b>${identity(p)}</b><br>${stats(p)}${moveList(p)}<div class="badges">${traitsOf(p)}</div></div></div>`).join('')}</div>
- ${forecastForm(t)}${charter()}`;
-}
-function playback() {
-    return (btn(paused ? 'resume' : 'pause', paused ? '▶ Продолжить' : 'Ⅱ Пауза', 'gold') +
-        btn('step', 'Один ход', '', !paused) +
-        [1, 2, 4].map((v) => btn('speed:' + v, '×' + v, v === speed ? 'on' : '')).join('') +
-        btn('skip', 'Итог похода →'));
-}
-function road() {
-    const t = session;
-    if (!t.policy) {
-        return prepareScreen();
-    }
-    const s = room(), code = currentCode(), who = model.actor(s, code);
-    unit = who;
-    const p = t.team[unit], foe = foeView(t.enemy, s), k = t.enemy.pattern[s.turn], attack = attacks[k], inc = model.base(s.turn);
-    return `<div class="line"><h2>Зал ${t.index + 1}/3 · ${t.enemy.title} · ${s.turn + 1} / ${t.enemy.pattern.length}</h2><div class="transport" id="playback">${playback()}</div></div>
-  ${timeline()}
-  ${t.enemy.miasma || t.enemy.frost || t.enemy.veil || t.enemy.binding ? `<small>${t.enemy.binding && model.canRetreat(s) ? 'Оковы разрушены · отступление доступно' : threat(t.enemy)}</small>` : ''}
-  <div class="command">${actIcon(p, moveIndex(code), 'Приказ')} ${describe(t.team, code)}　·　<small>${code === -1 ? model.reason(s, unit, 0) : actionHint(p, moveIndex(code))}</small></div>
-  <div class="liveGenes">${t.policy.steps[t.trail.length].genes.map((g) => `<span>${g}</span>`).join('')}</div>
-  <section class="arena">
- <div class="fighter">${pet(p.n)}<h2>${names[p.n]} ${classIcon(p)}</h2>${bar(s.hp[unit], p.v[0])}<small>${badges(s, unit) || traitsOf(p)}</small>
- <div class="guardState">${icon('shield')} ${actionName(p, 1)} · ${model.moves(s).includes(unit * 4 + 1) ? 'готов' : model.reason(s, unit, 1) || 'недоступен'}</div></div>
- <div class="center" aria-live="polite"><div class="intent" style="--tone:${colors[attack[1]] || '#ff9b80'}"><div class="signal">${icon(attack[1], attack[3])} Враг готовит</div><h2>${attack[0]}</h2><div class="incoming"><b>${k === 15 ? 'До +' + restHP(t.enemy.hp) + ' HP' : inc ? '−' + strikeLabel(k, inc) + ' HP' : attack[3]}</b>${inc ? 'до защиты' : ''}</div>${attack[4]}</div></div>
- <div class="fighter">${pet(foe.art)}${t.enemy.second && s.foe > t.enemy.hp / 2 ? '<aside class="partner" data-tip="Второй дозорный вступит после первого">' + pet(t.enemy.second) + '</aside>' : ''}<h2>${foe.name}</h2>${bar(foe.hp, foe.max)}<small>${t.enemy.second ? 'Осталось у пары · ' + s.foe : 'Ход ' + (s.turn + 1) + ' / ' + t.enemy.pattern.length}</small></div></section>
-
-  <div class="crew">${t.roster
-        .map((u, i) => {
-        const b = t.battles[t.index], activeNow = b.slot === i;
-        return `<div data-do="${activeNow ? 'unit:0' : 'reserve'}" class="watcher ${activeNow ? 'on' : ''}">${pet(u.n)}<div>${identity(u)} · ${activeNow ? s.hp[0] : b.before[i]} HP<small>${classLabel(u)} · ${activeNow ? 'На арене' : 'Резерв'}</small></div></div>`;
-    })
-        .join('')}</div>`;
-}
-function outcomeText(team, o) {
-    const lost = team.filter((_, i) => !o.hp[i]).map(identity);
-    return (o.outcome +
-        (o.score < 0
-            ? ''
-            : ` · ${sum(o.hp)} HP · ${o.turn} х.${lost.length ? ' · вне строя: ' + lost.join(', ') : ''}`));
-}
-function strategyReview(t, b, i) {
-    const { steps, final } = b.policy;
-    const score = (o) => (o.score < 0 ? 'Поражение' : o.score + ' балл.');
-    const label = (o) => (o.c === RETREAT ? 'Отход' : describe(t.team, o.c));
-    const choice = (o) => `<b>${label(o)}</b>${o.hit > 0 ? ' · урон ' + o.hit : ''}<br>${outcomeText(t.team, o)}<br><strong>${score(o)}</strong>`;
-    const deltaText = (a, z) => {
-        const survivors = (x) => x.hp.filter(Boolean).length;
-        const differences = [
-            a.outcome !== z.outcome ? a.outcome : '',
-            survivors(a) !== survivors(z) ? 'Выжившие ' + survivors(a) + ' вместо ' + survivors(z) : '',
-            sum(a.hp) !== sum(z.hp) ? 'HP ' + sum(a.hp) + ' вместо ' + sum(z.hp) : '',
-        ];
-        return differences.filter(Boolean).join(' · ');
-    };
-    const tree = steps
-        .map(({ turn, chosen, branches }) => {
-        if (!branches)
-            return '';
-        return `<details class="rules"><summary>Ход ${turn + 1} · ${attacks[b.enemy.pattern[turn]][0]} · ${branches.length} вариантов</summary>
-      ${table(['Приказ', 'Лучшее продолжение', 'Исход', 'Баллы'], branches.map((o) => [
-            (o.c === chosen.c ? '✓ ' : '') + label(o),
-            o.route
-                .slice(1)
-                .map((c) => (c === RETREAT ? 'Отход' : describe(t.team, c)))
-                .join(' → ') || '—',
-            outcomeText(t.team, o),
-            score(o),
-        ]))}</details>`;
-    })
-        .join('');
-    const rows = steps.map(({ turn, chosen, alternative, genes }) => {
-        const why = !alternative
-            ? 'Единственный доступный приказ'
-            : chosen.score === alternative.score
-                ? chosen.outcome !== alternative.outcome
-                    ? 'При равенстве важнее победа'
-                    : chosen.turn < alternative.turn
-                        ? 'Равная ценность, меньше ходов'
-                        : 'Равноценные варианты'
-                : alternative.score < 0
-                    ? 'Альтернатива ведёт к поражению'
-                    : (alternative.hit > chosen.hit ? 'Больший урон сейчас ухудшил бы итог. ' : '') +
-                        '<b>+' +
-                        (chosen.score - alternative.score) +
-                        ' балл.</b><br>' +
-                        deltaText(chosen, alternative);
-        return [
-            turn + 1,
-            choice(chosen),
-            alternative ? choice(alternative) : '—',
-            why + genes.map((g) => '<br>' + g).join(''),
-        ];
-    });
-    return `<details class="debrief" ${i === t.battles.length - 1 ? 'open' : ''}><summary>${b.enemy.title} · ${outcomeText(t.team, final)}</summary>
-  <p>Показаны итоги текущей дуэли. Баллы учитывают и все последующие залы.</p>
-  ${table(['Ход', 'Выбор Беллмана', 'Если изменить ход', 'Причина и гены'], rows)}${tree ? '<h3>Ветви решений</h3><p>Каждая ветвь начинается в состоянии реального боя. Галочкой отмечен выбранный приказ.</p>' + tree : ''}</details>`;
-}
-// Контрольный опыт доступен только после боя. Удаляем обе копии у копии бойца,
-// затем заново проявляем признаки и решаем всю задачу с первого хода.
-function geneTrial(team, b, slot, g) {
-    const alternate = copy(team), p = alternate[slot];
-    const before = activeList(p);
-    const oldMax = p.v[0];
-    p.dna[g] = 0;
-    applyStats(p);
-    const hp = b.policy.start.hp.slice();
-    if (hp[slot])
-        hp[slot] = Math.max(1, Math.round((hp[slot] * p.v[0]) / oldMax));
-    const m = rulesFor(alternate, b.enemy), start = m.fresh(hp);
-    const added = activeList(p).filter((j) => !before.includes(j));
-    const plan = planBattle(m, alternate, start);
-    return { plan, added };
-}
-const features = [
-    'Огненная кровь',
-    'Вечная мерзлота',
-    'Чистая кровь',
-    'Божественная сила',
-    'Второе сердце',
-    'Вампиризм',
-    'Разрушитель',
-    'Берсерк',
-    'Регенерация',
-    'Срыв чар',
-    'Агрессия',
-    'Амнезия',
-    'Истощение',
-    'Плохая память',
-    'Нетерпеливость',
-    'Невосприимчивость',
-    'Паника',
-    'Кровоточивость',
-    'Судороги',
-    'Саморазрушение',
-    'Сломанный щит',
-    'Зависимость',
-    'Уязвимость',
-    'Боязнь смерти',
-    'Проклятая кровь',
-    'Некроз',
-    'Паралич',
-    'Разрушение тела',
-    'Обратная связь',
-    'Смертельный отсчёт',
-    'Хрустальное тело',
-];
-const effects = [
-    'Иммунитет к огню и +15% урона Звонарю пепла',
-    'Иммунитет ко льду, пробитие ледяной брони и +25% урона Пастырю льда',
-    'Иммунитет к заражению, спорам и туману, +60% урона Змею скверны',
-    'Божественный щит отражает Затмение, обходит Пелену и даёт +80% урона Пожирателю звёзд даже под Безмолвием. Проявляется у потомка с Огненной кровью и Вечной мерзлотой.',
-    'Переживает смертельный удар один раз',
-    'Лечит на 20% своего урона',
-    'Пробивает панцирь',
-    'Ниже 30% HP удваивает атаку',
-    'В конце каждого хода восстанавливает 5% максимума HP, если бой продолжается.',
-    'Раз за дуэль. Отменяет огонь, лёд, яд или чары противника, нанося 70% атаки.',
-    'Блок и барьер недоступны. Стена щитов остаётся.',
-    'Недоступны особый приём и Срыв чар.',
-    'Пропускает каждый четвёртый ход дуэли.',
-    'Перезарядка блока на ход дольше.',
-    'На первом ходу доступен только обычный удар.',
-    'Лечение не действует, даже при Проклятой крови.',
-    'Ниже 30% HP нельзя атаковать, включая атакующие приёмы.',
-    'После пробившей защиту атаки теряет ещё 2 HP.',
-    'Пропускает каждый третий ход дуэли.',
-    'Каждая своя атака стоит 2 HP, даже при нулевом уроне.',
-    'После блока или барьера следующий полученный удар наносит двойной урон.',
-    'За каждые два хода подряд без восстановления HP теряет 15% максимума.',
-    'Первый пропущенный удар наносит двойной урон.',
-    'Ниже 50% HP недоступны блок и особые приёмы.',
-    'Лечение наносит урон, даже при полном здоровье.',
-    'В конце каждого хода теряет 10% максимума HP.',
-    'Пропускает каждый второй ход дуэли.',
-    'Вдвое меньше максимальных HP. Потомству передаётся исходное значение.',
-    'Теряет 50% урона, фактически нанесённого врагу.',
-    'Погибает в конце пятого хода, даже при добивании врага. Второе сердце не спасает.',
-    'Получает двойной урон от всех прямых атак.',
-];
-// Порядок локусов хранится в сохранении. По семь дефектов каждой степени.
-var Defect;
-(function (Defect) {
-    Defect[Defect["Aggression"] = 10] = "Aggression";
-    Defect[Defect["Amnesia"] = 11] = "Amnesia";
-    Defect[Defect["Exhaustion"] = 12] = "Exhaustion";
-    Defect[Defect["Memory"] = 13] = "Memory";
-    Defect[Defect["Impatience"] = 14] = "Impatience";
-    Defect[Defect["Unhealable"] = 15] = "Unhealable";
-    Defect[Defect["Panic"] = 16] = "Panic";
-    Defect[Defect["Bleed"] = 17] = "Bleed";
-    Defect[Defect["Spasm"] = 18] = "Spasm";
-    Defect[Defect["SelfHarm"] = 19] = "SelfHarm";
-    Defect[Defect["BrokenShield"] = 20] = "BrokenShield";
-    Defect[Defect["Dependency"] = 21] = "Dependency";
-    Defect[Defect["Vulnerable"] = 22] = "Vulnerable";
-    Defect[Defect["Fear"] = 23] = "Fear";
-    Defect[Defect["Cursed"] = 24] = "Cursed";
-    Defect[Defect["Necrosis"] = 25] = "Necrosis";
-    Defect[Defect["Paralysis"] = 26] = "Paralysis";
-    Defect[Defect["Fragile"] = 27] = "Fragile";
-    Defect[Defect["Feedback"] = 28] = "Feedback";
-    Defect[Defect["Deadline"] = 29] = "Deadline";
-    Defect[Defect["Glass"] = 30] = "Glass";
-})(Defect || (Defect = {}));
-const severity = (g) => Math.floor((g - 10) / 7);
-const defectLabels = ['Незначительный', 'Серьёзный', 'Критический'];
-const defectColors = ['#e1c36d', '#ee9758', '#f26c77'];
-const DIVINE = 3;
-const flaw = (i) => i >= 10;
-const dominant = (i) => !flaw(i) && i !== 4 && i !== 9;
-const expressed = (p, i) => p.dna[i] >= (dominant(i) ? 1 : 2);
-function active(p, i) {
-    if (!expressed(p, i))
-        return false;
-    if (flaw(i))
-        return true;
-    // Лимит ограничивает проявление, но не передачу скрытых копий.
-    if (p.selected?.length)
-        return p.selected.includes(i);
-    let n = 0;
-    for (let k = 0; k < i; k++)
-        if (!flaw(k) && expressed(p, k))
-            n++;
-    return n < potential(p.gen);
-}
-const potential = (gen) => Math.min(5, 1 + gen);
-const skill = (p) => p.skill ?? p.n % 3;
-const emptyDNA = () => Array(features.length).fill(0);
-// Бюджет наследуемых чисел. Временные усиления и эффекты ДНК в него не входят.
-const statBudget = ([hp, attack]) => hp + 2 * attack;
-const generationCap = (gen) => [26, 30, 33, 36, 38, 39][Math.min(5, gen)];
-const foundation = Array.from({ length: 6 }, (_, i) => [20 - 2 * i, 3 + i]);
-function distributeStats(raw, budget) {
-    // Округляем только атаку. Остаток отдаём здоровью, сохраняя точный бюджет.
-    const attack = Math.max(1, Math.min(Math.floor((budget - 1) / 2), Math.round(raw[1] * budget / statBudget(raw))));
-    return [budget - 2 * attack, attack];
-}
-function inheritedStats(pair, rule) {
-    return maskFor(rule).map((k, j) => pair[k].g[j]);
-}
-function compatible(a, b) {
-    return !!a && !!b && a.uid !== b.uid;
-}
-function validPair(pair) {
-    return (pair.length === 2 && compatible(pair[0], pair[1]) && pair.every((p) => db.list.includes(p)));
-}
-function partners(p) {
-    return db.list.filter((b) => compatible(p, b));
-}
-function applyStats(p) {
-    p.v = p.g.slice();
-    if (active(p, Defect.Fragile))
-        p.v[0] = Math.ceil(p.g[0] / 2);
-}
-const schemes = ['HP от А · атака от Б', 'HP от Б · атака от А'];
-const maskFor = (rule) => rule === 0 ? [0, 1] : [1, 0];
-function creature(n, g, dna, role, gen = 0) {
-    if (!classes[role])
-        throw new Error('Неизвестный приём');
-    const p = {
-        n,
-        g,
-        dna,
-        uid: db.serial++,
-        breeds: 2,
-        skill: role,
-        v: g.slice(),
-        family: [],
-        gen,
-        tested: false,
-        known: {},
-    };
-    applyStats(p);
-    return p;
-}
-// Сравниваем идентификаторы, а не имена. Глубина родословной — три поколения.
-function relation(a, b) {
-    const [pa = [], ga = []] = a.family, [pb = [], gb = []] = b.family;
-    if (pa.includes(b.uid) || pb.includes(a.uid))
-        return { label: 'Родитель и потомок', risk: 75 };
-    const common = pa.filter((id) => pb.includes(id));
-    if (common.length >= 2)
-        return { label: 'Два общих родителя', risk: 75 };
-    if (common.length)
-        return { label: 'Один общий родитель', risk: 50 };
-    if (ga.some((id) => gb.includes(id)))
-        return { label: 'Двоюродные родственники', risk: 25 };
-    const A = a.family.flat(), B = b.family.flat();
-    if (A.includes(b.uid) || B.includes(a.uid) || A.some((id) => B.includes(id)))
-        return { label: 'Дальнее родство', risk: 10 };
-    return { label: 'Родство не обнаружено', risk: 0 };
-}
-function retiring(pair) {
-    return pair.filter((p) => p.breeds === 1);
-}
-function pairProblem(pair) {
-    if (!validPair(pair) || pair.some((p) => !(p.breeds > 0)))
-        return 'Нужны два бойца.';
-    if (!db.round)
-        return 'Селекция откроется после Ворот изгнанных.';
-    if (db.essence < 1)
-        return 'Закончилась эссенция крови.';
-    if (ready().length + 1 - retiring(pair).length < 3)
-        return 'После скрещивания нужно сохранить трёх бойцов.';
-    return '';
-}
-function weighted(weights) {
-    let roll = rnd(100);
-    return weights.findIndex((v) => (roll -= v) < 0);
-}
-const defectGenes = features.map((_, j) => j).filter(flaw);
-// Один бросок на весь геном. Мутация проявляется сразу, а в следующем
-// поколении каждая копия снова наследуется по обычным правилам.
-function mutateTrait(dna, roll = rnd(100)) {
-    if (roll < 90)
-        return [];
-    const level = roll < 95 ? 0 : roll < 97 ? 1 : roll < 98 ? 2 : -1;
-    const pool = (level < 0 ? ordinaryGenes : defectGenes.filter(g => severity(g) === level))
-        .filter(g => dna[g] < (dominant(g) ? 1 : 2));
-    if (!pool.length)
-        return [];
-    const g = pickOne(pool);
-    dna[g] = dominant(g) ? 1 : 2;
-    return [g];
-}
-function offspring(pair, rule) {
-    if (pair.length !== 2 || !compatible(pair[0], pair[1]))
-        throw new Error('Нужны два разных бойца');
-    const source = rnd(2), role = skill(pair[source]), mask = maskFor(rule);
-    const raw = inheritedStats(pair, rule), gen = 1 + Math.max(...pair.map((p) => p.gen));
-    const growth = 5 + rnd(6), axis = rnd(2), rate = [-15, -5, 0][weighted([10, 15, 75])];
-    // Прирост применяется к общей сумме. Отдельная мутация может снизить один ген.
-    const changed = raw.slice();
-    if (rate) {
-        const step = 1;
-        changed[axis] = Math.max(step, raw[axis] - step * Math.max(1, Math.round((raw[axis] * -rate) / 100 / step)));
-    }
-    const beforeCap = Math.round((statBudget(changed) * (100 + growth)) / 100);
-    const g = distributeStats(changed, Math.min(generationCap(gen), beforeCap));
-    // Две копии в каждом локусе. Каждая родительская гамета передаёт одну.
-    const inherited = features.map((_, i) => pair.map((x) => +(rnd(2) < x.dna[i])));
-    const dna = inherited.map(bits => sum(bits));
-    const mutations = mutateTrait(dna);
-    // Сочетание стихий открывает наследуемую силу. Случайно она не выпадает.
-    const awakened = !!(dna[0] && dna[1] && !dna[DIVINE]);
-    if (awakened)
-        dna[DIVINE] = 1;
-    const kin = relation(pair[0], pair[1]), risk = kin.risk;
-    const defects = [];
-    if (rnd(100) < risk) {
-        // Сначала проявляем скрытые семейные дефекты, затем возможны новые.
-        const pool = defectGenes.filter(g => dna[g] < 2);
-        const count = risk >= 50 && rnd(2) ? 2 : 1;
-        while (pool.length && defects.length < count) {
-            const carriers = pool.filter(g => dna[g] === 1);
-            const family = pool.filter(g => pair.some(p => p.dna[g]));
-            const g = pickOne(carriers.length ? carriers : family.length ? family : pool);
-            pool.splice(pool.indexOf(g), 1);
-            defects.push(g);
-            dna[g] = 2;
-        }
-    }
-    const x = creature(pair[rnd(2)].n, g, dna, role, gen);
-    x.family = [
-        pair.map((p) => p.uid),
-        ...[0, 1].map((j) => [...new Set(pair.flatMap((p) => p.family[j] || []))]),
-    ];
-    x.origin = {
-        mask,
-        raw,
-        growth,
-        beforeCap,
-        source,
-        changed,
-        axis,
-        rate,
-        awakened,
-        mutations,
-        inherited,
-        defects,
-        kin,
-    };
-    return x;
-}
-const phases = ['Дозор', 'Элита', 'Хранитель'];
-const pickOne = (a) => a[rnd(a.length)];
-const goodGenes = features.map((_, j) => j).filter((j) => !flaw(j));
-// Облик, HP, атака, особый приём, преимущество и скрытый дефект.
-const startingLineup = [
-    [0, 20, 3, 2, 8, -1],
-    [1, 18, 4, 0, 0, 12],
-    [2, 14, 6, 0, 7, -1],
-    [10, 16, 5, 1, 5, 12],
-    [11, 12, 7, 0, 1, 18],
-];
-function startingFive() {
-    return startingLineup.map(([n, hp, attack, role, gene, defect]) => {
-        const dna = emptyDNA();
-        dna[gene] = 2;
-        if (defect >= 0)
-            dna[defect] = 1;
-        return creature(n, [hp, attack], dna, role);
-    });
-}
-const ordinaryGenes = goodGenes.filter(g => g !== DIVINE);
-function founder(role, gene, safe = false) {
-    const dna = emptyDNA();
-    if (!ordinaryGenes.includes(gene))
-        throw Error('Недопустимый ген основателя');
-    dna[gene] = 2;
-    if (!safe && rnd(4) === 0)
-        dna[pickOne(defectGenes)] = 1;
-    return creature(pickOne(formsPool), pickOne(foundation).slice(), dna, role);
-}
-function recruits(next) {
-    // Две гарантированные стихии перед финалом оставляют путь к пробуждению
-    // даже после утраты обеих стартовых линий.
-    const genes = [[1, 6], [2, 4], [0, 1]][next - 1];
-    return [...genes, pickOne(ordinaryGenes)].map((g, i) => founder([2, 0, 1][i], g));
-}
-function* triples(list) {
-    for (let i = 0; i < list.length - 2; i++)
-        for (let j = i + 1; j < list.length - 1; j++)
-            for (let k = j + 1; k < list.length; k++)
-                yield [list[i], list[j], list[k]];
-}
-function enemyAt(round) {
-    const e = encounter(Math.floor(round / 3), ['fight', 'elite', 'boss'][round % 3]);
-    return e;
-}
-function threat(e) {
-    return [
-        e.binding ? 'Выход заперт, пока у врага больше 60% HP.' : '',
-        e.frost
-            ? 'Ледяная броня поглощает 90% урона. Вечная мерзлота обходит её, защищает от льда и усиливает удары на 25%.'
-            : '',
-        e.miasma ? 'Туман восстанавливает Змею до 38 HP за ход и отнимает 3 HP между ходами. Чистая кровь останавливает оба эффекта и усиливает удары на 60%.' : '',
-        e.veil
-            ? 'Пелена поглощает до 34 урона за удар, оставляя минимум 1. Божественная сила даёт щит от Затмения, обходит Пелену и усиливает атаки на 80% даже под Безмолвием.'
-            : '',
-        [
-            'Блок отменяет физический удар. Ожог можно снять Исцелением.',
-            'Заморозка лишает бойца двух ходов. Цепи запрещают блок и отход на один ход.',
-            'Яд наносит отложенный урон. Вампиризм лечит врага.',
-            'Береги способности от Безмолвия и учитывай отражение урона.',
-        ][e.q],
-    ]
-        .filter(Boolean)
-        .join(' ');
-}
-// Единственная точка записи последствий боя. Просмотр хроники только читает снимок.
-function resolveBattle(t) {
-    if (t.resolved || t.round !== db.round || db.ended)
-        return;
-    t.resolved = true;
-    const win = t.type === 'Победа', defeat = t.type === 'Поражение';
-    const lost = win || t.round === 0 ? 0 : defeat ? 2 : 1;
-    const before = db.resolve;
-    db.resolve = Math.min(3, Math.max(0, before + (win ? 1 : -lost)));
-    t.resolveChange = db.resolve - before;
-    t.checks = t.round === 0 ? -1 : 3;
-    t.experiments = [];
-    if (db.history.length)
-        db.history[0].checks = 0;
-    t.essenceGain = win ? [4, 5, 6, 0][t.round / 3] : 0;
-    db.essence += t.essenceGain;
-    if (win)
-        db.round += 3;
-    db.ended = db.round === 12 ? 'Четыре колокола разбиты' : !db.resolve ? 'Ковен распался' : '';
-    t.loot = win && !db.ended ? recruits(db.round / 3) : [];
-    t.cost = lost;
-    t.remaining = db.resolve;
-    t.ending = db.ended;
-    db.list.push(...copy(t.loot));
-    db.history.unshift(t);
-    db.report = true;
-    db.trip = null;
-    chapter = Math.min(3, Math.floor(db.round / 3));
-}
-function dismiss(uid) {
-    if (!db.round || db.trip || db.ended || stage || !findPet(uid))
-        return;
-    const p = findPet(uid);
-    if (ready().length <= 3)
-        return note('Нужны три бойца.');
-    const rare = features.filter((_, j) => p.dna[j] && !db.list.some((x) => x !== p && x.dna[j]));
-    if (!confirm('Отпустить ' +
-        identity(p) +
-        ' навсегда?' +
-        (rare.length ? ' Последний носитель в ковене · ' + rare.join(', ') : '')))
-        return;
-    parents = parents.filter(id => id !== uid);
-    db.list = db.list.filter((x) => x !== p);
-    db.squad = db.squad.filter((id) => id !== uid);
-    render();
-}
-function charter() {
-    return `<details class="rules"><summary>Устав Тактика · метод Беллмана</summary><p>Цель Тактика — победа в трёх залах. При невозможности победить Тактик ищет безопасный отход. Он не учитывает стойкость, эссенцию и редкость генов.</p><p>Перед каждым залом алгоритм сравнивает всех троих. Для каждой победы он проверяет, как оставшееся здоровье изменит следующие дуэли. HP между залами не восстанавливается. Эффекты и разовые приёмы обновляются. Один боец может выйти повторно.</p><p>При победе и безопасном отходе каждый пройденный зал даёт 1000 баллов. К ним прибавляются суммарные HP всей тройки в конце похода. При отходе вместо завершения добавляется 200 и оставшиеся HP, при поражении весь поход оценивается в −1. При равной ценности бойцов учитывается порядок в отряде.</p></details>`;
-}
-function home() {
-    if (db.ended)
-        return ending();
-    return `<div class="line"><h1>Карта похода</h1><small>Победы　${db.round} / 12</small></div>
- <div class="atlas">${realms
-        .map((name, i) => {
-        const open = i === chapter, passed = i < chapter;
-        const art = landscape(i).replace(/(id="|url\(#)(sky|haze)/g, '$1$2-' + i);
-        return btn(open ? 'prepare' : 'scout:' + i, `${art}<small>0${i + 1}　·　${elements[i][0]}</small><strong>${name}</strong>
- <span class="stops">${phases
-            .map((phase, j) => {
-            const r = i * 3 + j;
-            return `<span class="${r < db.round ? 'cleared' : r === db.round ? 'current' : ''}">${r < db.round ? '✓' : r === db.round ? '◆' : '◇'} ${phase}</span>`;
-        })
-            .join('')}</span>
- <span class="districtFoot">${passed ? 'Пройдено · разведка' : open ? 'Собрать отряд →' : 'Разведка →'}</span>`, 'district ' + (open ? 'active' : ''), false);
-    })
-        .join('')}</div>
- ${btn('population', `<span class="headcount">${party()
-        .map((p) => pet(p.n))
-        .join('')}</span><span><b>Популяция · ${db.list.length}</b><br>В отряде · ${party().length} / 3</span><span>Выбрать тройку →</span>`, 'barracks')}`;
-}
-function population() {
-    if (db.ended)
-        return ending();
-    return `<div class="line"><h1>Крепость</h1>${btn('prepare', realms[chapter] + ' →', 'gold')}</div>${squadPanel(false)}`;
-}
-function prepare() {
-    if (db.ended)
-        return ending();
-    return `<div class="line">${btn('home', '← Карта')}<h2>${realms[chapter]}</h2><small>${chapter === 0 ? 'Тренировка · стойкость не расходуется' : 'Три дуэли · остаток HP переносится между залами'}</small></div>
-  ${roomsPreview(chapter)}${squadPanel(true)}`;
-}
-function scout(q) {
-    popup(`<h2>${realms[q]} · разведка</h2>
-  <p>${q > chapter ? 'Сначала пройди район «' + realms[q - 1] + '».' : 'Район пройден.'} Изучи очередь ходов и особенности противников.</p>
-  ${roomsPreview(q)}
-  ${q === 3 ? msg('Божественная сила пробуждается у потомка с Огненной кровью и Вечной мерзлотой. Перед походом включи её в геноме.') : ''}`);
-}
-function roomsPreview(q) {
-    return `<div class="rooms3">${[0, 1, 2]
-        .map((j) => {
-        const e = enemyAt(3 * q + j);
-        return `<article><div>${pet(e.art)}<small>${j + 1} · ${phases[j]}　${e.hp} HP</small><h3>${e.title}</h3></div>
-    <div class="intent">${e.pattern.map((k, i) => `<span data-tip="${i + 1}. ${attacks[k][0]} · ${attacks[k][4]}">${icon(attacks[k][1])}${k === 15 ? '+' + restHP(e.hp) : attacks[k][2] ? strikeLabel(k, Math.round(attacks[k][2] * e.scale)) : ''}</span>`).join('')}</div>
-    <details ${e.boss && q ? 'open' : ''}><summary>Особенности · ${e.pattern.length} ходов</summary>${threat(e)}</details></article>`;
-    })
-        .join('')}</div>`;
-}
-function squadPanel(battle) {
-    return `<div class="line"><h2>Отряд · ${party().length}/3</h2><div>${db.round ? btn('coven', 'К селекции') : '<small>Селекция откроется после победы</small>'}${battle ? btn('plan', 'В подземелье →', 'gold', party().length !== 3) : ''}</div></div>
- <div class="squadRow">${[0, 1, 2]
-        .map((i) => {
-        const p = party()[i];
-        return p
-            ? btn('hero:' + p.uid, pet(p.n) +
-                `<div><b>${identity(p)}</b><br>${classLabel(p, true)}${stats(p)}</div><span>×</span>`)
-            : '<div class="emptySlot">Выбери бойца ниже</div>';
-    })
-        .join('')}</div>
- <p>Нажми на карточку, чтобы добавить или убрать бойца. Порядок выбора решает ничьи.</p>
- ${chapter > 0 && party().length === 3 && !party().some(p => active(p, chapter)) ? msg('В отряде нет активного признака «' + features[chapter] + '». ' + threat(enemyAt(3 * chapter + 2))) : ''}
- ${lesson()}${roster('team')}${charter()}`;
-}
-function routePanel(team, battles) {
-    return `<div class="matchups">${[0, 1, 2]
-        .map((j) => {
-        const b = battles[j];
-        if (!b)
-            return `<div><small>${phases[j]}</small><br>Не достигнут</div>`;
-        const p = team[b.slot], f = b.policy.final;
-        return `<div>${pet(p.n)}<small>${j + 1} · ${b.enemy.title}</small><br>${classIcon(p)} <b>${identity(p)}</b> · ${b.before[b.slot]} → ${f.outcome === 'Поражение' ? 0 : f.hp[0]} HP${f.outcome === 'Победа' ? '' : ' · ' + f.outcome}</div>`;
-    })
-        .join('')}</div>`;
-}
-function ending() {
-    return `<section class="prologue">${landscape()}<div><small>КОНЕЦ КАМПАНИИ</small><h1>${db.ended}</h1>
- <p>Победы · ${db.round}/12　 Скрещивания · ${db.journal.length}　 Старшее поколение · ${Math.max(...db.list.map((p) => p.gen))}</p>
- ${btn('reset', 'Новая кампания', 'gold')}${btn('history', 'Хроника')}</div></section>${roster('archive')}`;
-}
-function report() {
-    const t = session, victory = t.type === 'Победа';
-    const art = victory
-        ? t.team
-            .filter((_, i) => t.hp[i])
-            .map((p) => pet(p.n))
-            .join('')
-        : pet(t.enemy.art);
-    const next = db.ended
-        ? 'Итоги кампании'
-        : victory
-            ? db.round % 3 === 0
-                ? 'Карта похода →'
-                : 'Следующий бой →'
-            : 'Сменить состав →';
-    return `<section class="ending ${victory ? 'victory' : t.type === 'Отступление' ? 'escape' : 'defeat'}">${landscape()}
- <div class="resultText"><small>ПОДЗЕМЕЛЬЕ ${t.q + 1} / 4 · ${realms[t.q]}</small><h1>${t.type}</h1><p>${t.cost ? 'Потеря стойкости · ' + t.cost : t.resolveChange ? 'Стойкость +1' : 'Стойкость сохранена'}　/　Стойкость ${t.remaining}/3${t.essenceGain ? '　·　Эссенция крови +' + t.essenceGain : ''}</p>
- <b>${t.ending ||
-        (t.round === 0 && !victory ? 'Тренировка · попробуй другой состав' : 'Все бойцы доступны')}</b></div><div class="resultArt">${art}</div></section>
- <div class="line"><h2>${t.loot.length && victory ? 'Новые основатели' : t.loot.length ? 'Подкрепление' : 'Итог битвы'}</h2>${btn('continue', next, 'gold')}</div>
- <div class="arrivals">${t.loot.map((p) => `<div>${pet(p.n)}<div>${identity(p)}<br>${classLabel(p)}<br>${traitsOf(p)}</div></div>`).join('')}</div>
- <section>${t.legacy ? msg('Архив предыдущей версии боевой системы. Повторный расчёт недоступен.') : ''}<h2>Разбор Тактика · J = ${t.score}</h2>${lossReport(t)}${forecastResult(t)}
- ${routePanel(t.team, t.battles)}
- <h3>Кому доверить зал?</h3><p>Баллы учитывают весь оставшийся путь. Галочкой отмечен выбранный боец.</p>
- ${table([
-        'Противник',
-        'HP на входе',
-        ...t.team.map((p, i) => i + 1 + '. ' + identity(p) + ' · ' + classes[skill(p)][0]),
-    ], t.battles.map((b) => [
-        b.enemy.title, b.before.join(' / '),
-        ...b.options.map((v, i) => (b.slot === i ? '✓ ' : '') + v),
-    ]))}
- ${t.local >= 0 && t.greedy !== undefined ? table(['Первый зал', 'Дуэлянт', 'Потеря HP', 'Итог похода', 'J'], [
-        ['Минимум потерь сразу', identity(t.team[t.greedy]), t.greedyLoss, t.local >= 3000 ? 'Победа' : 'Отступление', t.local],
-        ['План Тактика', identity(t.team[t.battles[0].slot]), t.battles[0].before[t.battles[0].slot] - t.battles[0].policy.final.hp[0], t.type, t.score]
-    ]) : ''}
- ${experiments(t)}${charter()}${t.battles.map((b, i) => strategyReview({ ...t, team: [t.team[b.slot]] }, b, i)).join('')}</section>`;
-}
-function historyView() {
-    return `${predictionStats()}<div class="line"><h1>Хроника</h1>${btn('journal', 'Родословные и отбор')}</div>
- ${db.history.length
-        ? table(['Поход', 'Район', 'Отряд', 'Исход', ''], db.history.map((t, i) => [
-            db.history.length - i,
-            realms[t.q],
-            t.team.map(identity).join(', '),
-            t.type,
-            btn('review:' + i, 'Разбор'),
-        ]))
-        : msg('После первого боя здесь появятся приказы Беллмана и альтернативные исходы.')}`;
-}
-const guesses = ['Победа', 'Отступление', 'Поражение'];
-const changes = ['Во втором зале', 'В третьем зале', 'Без смены'];
-function forecastForm(t) {
-    const field = (key, label, items) => '<label>' + label + pick(key, ['Не указывать', ...items]) + '</label>';
-    return `<section class="predict"><h3>Твой прогноз <small> · по желанию</small></h3>
-    <p>Сверь догадку с решением Тактика после похода. Прогноз не влияет на действия отряда.</p>
-    <div class="fields">${field('guessEnd', 'Исход', guesses)}
-    ${field('guessFirst', 'Кто выйдет первым', t.roster.map((p, i) => (i + 1) + '. ' + identity(p)))}
-    ${field('guessSwitch', 'Первая смена бойца', changes)}
-    ${field('guessKey', 'Решающий зал', phases)}</div></section>`;
-}
-function firstChange(t) {
-    const j = t.battles.findIndex(b => b.slot !== t.battles[0].slot);
-    return j < 0 ? 2 : j - 1;
-}
-function forecastResult(t) {
-    const f = t.forecast;
-    if (!f || f.every(v => v < 0))
-        return '';
-    const names = t.team.map((p, i) => (i + 1) + '. ' + identity(p));
-    const result = [guesses.indexOf(t.type), t.battles[0].slot, firstChange(t)];
-    const rows = [guesses, names, changes].flatMap((a, i) => f[i] < 0 ? [] :
-        [[['Исход', 'Первый боец', 'Первая смена'][i], a[f[i]], a[result[i]], f[i] === result[i] ? '✓' : '×']]);
-    return '<h3>Твой прогноз</h3>' + (rows.length ? table(['Событие', 'Прогноз', 'Факт', 'Совпадение'], rows) : '') +
-        (f[3] >= 0 ? '<p>Решающим ты назвал зал «' + phases[f[3]] + '». Сравни варианты назначения в таблице ниже.</p>' : '');
-}
-function predictionStats() {
-    const rows = realms.flatMap((name, q) => {
-        const attempts = db.history.filter(t => t.q === q && t.forecast?.[0] >= 0 && t.forecast[2] >= 0);
-        const n = attempts.length;
-        const matches = attempts.filter(t => guesses[t.forecast[0]] === t.type && firstChange(t) === t.forecast[2]).length;
-        return n ? [[name, matches + ' / ' + n, Math.round(100 * matches / n) + '%']] : [];
-    });
-    return rows.length ? '<details class="rules"><summary>Точность прогнозов по районам</summary><p>Засчитываются походы, где указаны и исход, и первая смена бойца. Для успеха должны совпасть оба.</p>' + table(['Район', 'Совпадения', 'Точность'], rows) + '</details>' : '';
-}
-function lossReport(t) {
-    const last = t.battles.at(-1);
-    const reason = t.type === 'Победа' ? 'Все три зала пройдены.' :
-        t.type === 'Отступление' ? 'Тактик выбрал отход в зале «' + last.enemy.title + '». Продолжение не давало победы в районе.' :
-            last.policy.final.hp[0] ? 'Закончились ходы. Катаклизм завершил дуэль.' : 'Боец потерял всё здоровье.';
-    return '<p>' + reason + ' Следующий поход каждый боец начинает с полным здоровьем.</p>' +
-        table(['Участник', 'HP на входе', 'Осталось', 'Потеря'], t.team.map((p, i) => [
-            (i + 1) + '. ' + identity(p), p.v[0], t.hp[i], p.v[0] - t.hp[i]
-        ]));
-}
-function lesson() {
-    const hints = [
-        'Здесь можно пробовать любые составы без потери стойкости. Сначала посмотри на хранителя. Если подходящий боец потеряет здоровье на пути к нему, даже две победы подряд могут закончиться отступлением.',
-        'Вечная мерзлота пробивает ледяную броню Пастыря. Подбери для них здоровье и атаку из разных линий.',
-        'Чистая кровь лишает Змея лечения от тумана. Проверь родство и скрытые дефекты перед скрещиванием.',
-        'Божественная сила пробивает Пелену Пожирателя звёзд. Для её пробуждения потомку нужны Огненная кровь и Вечная мерзлота.',
-    ];
-    return `<details class="rules" open><summary>${['Выбор тройки', 'Наследование', 'Родство', 'Божественная сила'][chapter]}</summary>${hints[chapter]}</details>`;
-}
-function startTrip() {
-    if (db.ended ||
-        db.trip ||
-        party().length !== 3)
-        return;
-    session = db.trip = { roster: copy(party()), round: db.round, q: chapter, policy: null };
-    paused = true;
-    singleStep = false;
-    nav('road');
-}
-function setDuel(index) {
-    const t = session, b = t.battles[index];
-    t.index = index;
-    t.team = [t.roster[b.slot]];
-    t.enemy = b.enemy;
-    t.s = copy(b.policy.start);
-    t.hp = t.s.hp.slice();
-    t.trail = [];
-    model = rulesFor(t.team, b.enemy);
-    t.policy = b.policy;
-}
-function cancelReady() {
-    if (view === 'road' && !session.policy) {
-        db.trip = null;
-        session = null;
-        nav('prepare');
-    }
-}
-let paused = true, speed = 1, singleStep = false;
-async function launchBattle() {
-    if (view !== 'road' || session.policy || busy)
-        return;
-    session.forecast = ['guessEnd', 'guessFirst', 'guessSwitch', 'guessKey'].map(key => val(key) - 1);
-    if (db.history.length)
-        db.history[0].checks = 0;
-    const result = planDungeon(session.roster, session.round);
-    session.battles = result.battles;
-    session.score = result.score;
-    session.local = result.local;
-    session.greedy = result.greedy;
-    session.greedyLoss = result.greedyLoss;
-    setDuel(0);
-    paused = false;
-    singleStep = false;
-    nextOrder();
-}
-function currentCode() {
-    return session.policy.steps[session.trail.length].chosen.c;
-}
-function nextOrder() {
-    const code = currentCode();
-    if (code === RETREAT)
-        return settleBattle();
-    unit = model.actor(room(), code);
-    render();
-    if (!paused)
-        playTurn(code);
-}
-function advancePlan(c) {
-    const t = session, s = room();
-    if (!t.policy || c !== currentCode())
-        return;
-    t.trail.push({ s, c });
-    t.s = model.step(s, c).next;
-    t.hp = t.s.hp.slice();
-    if (singleStep)
-        paused = true;
-    if (model.over(t.s))
-        return settleBattle();
-    singleStep = false;
-    nextOrder();
-}
-function syncPlayback() {
-    id('app')
-        .getAnimations({ subtree: true })
-        .forEach((a) => {
-        a.playbackRate = speed;
-        if (paused)
-            a.pause();
-        else if (a.playState === 'paused')
-            a.play();
-    });
-}
-async function combatDelay(ms) {
-    const state = room();
-    let prev = performance.now();
-    while (ms > 0 && view === 'road' && room() === state) {
-        syncPlayback();
-        await waitBeat(30);
-        const now = performance.now();
-        if (!paused)
-            ms -= (now - prev) * speed;
-        prev = now;
-    }
-}
-function transport(cmd) {
-    if (view !== 'road' || !session.policy)
-        return;
-    if (cmd === 'skip') {
-        // Завершаем именно рассчитанную последовательность, включая возможный отход.
-        const t = session;
-        while (!model.over(t.s) && currentCode() !== RETREAT) {
-            const c = currentCode();
-            t.trail.push({ s: t.s, c });
-            t.s = model.step(t.s, c).next;
-        }
-        t.hp = t.s.hp.slice();
-        paused = false;
-        busy = false;
-        id('app').removeAttribute('aria-busy');
-        return settleBattle(true);
-    }
-    if (cmd.startsWith('speed:'))
-        speed = +cmd.split(':')[1];
-    else {
-        singleStep = cmd === 'step';
-        paused = cmd === 'pause';
-    }
-    id('playback').innerHTML = playback();
-    syncPlayback();
-    if (!paused && !busy)
-        playTurn(currentCode());
-}
-function describe(team, c) {
-    return c < 0
-        ? 'Пропуск'
-        : identity(team[unitIndex(c)]) + ' · ' + actionName(team[unitIndex(c)], moveIndex(c));
-}
-function settleBattle(skip = false) {
-    const t = session;
-    if (t.resolved || !t.policy)
-        return;
-    if (t.index + 1 < t.battles.length) {
-        setDuel(t.index + 1);
-        if (skip)
-            return transport('skip');
-        singleStep = false;
-        return nextOrder();
-    }
-    t.type = t.policy.final.outcome;
-    t.team = t.roster;
-    t.hp = t.battles[t.index].before.slice();
-    t.hp[t.battles[t.index].slot] = t.type === 'Поражение' ? 0 : t.s.hp[0];
-    t.policy = null;
-    delete t.roster;
-    resolveBattle(t);
-    nav('report');
-}
-function landscape(chapterIndex = chapter) {
-    let seed = 668 + chapterIndex * 9 + 0, rand = (n) => {
-        seed = (seed * 16807) % 2147483647;
-        return seed % n | 0;
-    };
-    let out = '<svg class="keep" viewBox="0 0 960 320" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#110f19"/><stop offset=".54" stop-color="' +
-        ['#a64f41', '#4f7592', '#8a3853', '#3b7075'][chapterIndex] +
-        '"/><stop offset="1" stop-color="#181720"/></linearGradient><radialGradient id="haze"><stop stop-color="#ffc58a" stop-opacity=".85"/><stop offset="1" stop-color="#da7552" stop-opacity="0"/></radialGradient></defs><rect width="960" height="320" fill="url(#sky)"/><circle cx="613" cy="111" r="189" fill="url(#haze)"/><circle cx="613" cy="111" r="70" fill="#ffcc93"/><circle cx="628" cy="100" r="63" fill="#492b35" opacity=".92"/>';
-    const rect = (x, y, w, h, c) => '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + c + '"/>';
-    for (let i = 0; i < 130; i++)
-        out += rect(rand(960), rand(158), 1 + rand(2), 1, '#ffecbb88');
-    for (let i = 0; i < 42; i++)
-        out += rect(rand(940), 80 + rand(140), rand(280), rand(7), '#c695881c');
-    for (let j = 0; j < 3; j++) {
-        let d = 'M0 320';
-        for (let x = 0; x <= 980; x += 20)
-            d += 'L' + x + ' ' + Math.round(174 + 35 * j + Math.sin(x * 0.018 + j) * 29 - rand(37));
-        out += '<path d="' + d + 'V320Z" fill="' + ['#492f3dcc', '#2d2130dd', '#141622'][j] + '"/>';
-    }
-    for (let i = 0; i < 23; i++) {
-        let x = 370 + rand(492), w = 12 + rand(38), y = 75 + rand(124) - Math.round(45 * Math.cos((x - 720) * 0.017)), h = 22 + rand(46);
-        out +=
-            rect(x, y, w, 268 - y, '#16141e') +
-                '<path d="M' +
-                (x - 4) +
-                ' ' +
-                y +
-                'l' +
-                (w / 2 + 4) +
-                ' -' +
-                h +
-                ' ' +
-                (w / 2 + 4) +
-                ' ' +
-                h +
-                'Z" fill="#16141e"/>' +
-                rect(x + w / 2, y - h - 15, 1, 29, '#171520') +
-                rect(x, y, 3, 242 - y, '#46303a');
-        for (let j = 0; j < 5; j++)
-            out += rect(x + 5 + rand(w - 8), y + rand(65), 2, 7 + rand(12), rand(3) ? '#291f2a' : '#d4825099');
-    }
-    for (let x = 0; x < 960; x += 21) {
-        let y = 193 + rand(55);
-        out +=
-            '<path d="M' +
-                x +
-                ' 286v-35l-18 5 13-27 -12 3 19 -' +
-                (259 - y) +
-                ' 17 ' +
-                (259 - y) +
-                ' -10 1 17 26 -18 -6 1 37Z" fill="#10111a"/>';
-    }
-    out += rect(0, 262, 960, 64, '#111119');
-    for (let i = 0; i < 190; i++)
-        out += rect(rand(960), 263 + rand(56), rand(45), 1 + rand(4), '#26212b');
-    for (let i = 0; i < 90; i++)
-        out += rect(rand(960), 150 + rand(155), 1 + rand(3), 2, '#ee945799');
-    if (view === 'home' && chapterIndex === 2) {
-        for (let i = 0; i < 960; i += 68)
-            out += rect(i, 0, 7, 260, '#100d17aa');
-        for (let i of [25, 118])
-            out += rect(0, i, 960, 9, '#17121bdd');
-    }
-    if (view === 'home' && chapterIndex === 3) {
-        for (let x of [70, 380, 690]) {
-            out +=
-                '<path d="M' +
-                    x +
-                    ' 276v-152q0 -79 100 -117q100 38 100 117v152" fill="none" stroke="#18131c" stroke-width="31"/>';
-        }
-        out +=
-            '<path d="M480 0V55M423 132H537L522 118 516 77Q480 34 444 77L438 118Z" stroke="#d4ae69" stroke-width="3" fill="#46332a"/><circle cx="480" cy="142" r="9" fill="#dcbd87"/>';
-    }
-    return out + '</svg>';
-}
-function save() {
-    try {
-        localStorage.setItem(saveKey, JSON.stringify(db));
-    }
-    catch {
-        note('Не удалось сохранить кампанию. Проверь доступ к хранилищу.');
-    }
-}
-function restore() {
-    db = null;
-    try {
-        const snapshot = JSON.parse(localStorage.getItem(saveKey));
-        if (snapshot?.list?.length)
-            db = snapshot;
-    }
-    catch {
-        note('Не удалось прочитать сохранение.');
-    }
-    if (!db)
-        freshDB();
-    if (db.combatVersion !== 4) {
-        // Старые планы содержат удалённые приказы. Возвращаем незавершённый
-        // поход к подготовке, не меняя его состав, ресурсы и журнал.
-        for (const p of db.list)
-            delete p.wounded;
-        if (db.trip) {
-            db.squad = db.trip.roster.map(p => p.uid);
-            db.trip = null;
-            db.report = false;
-            view = 'prepare';
-        }
-        for (const entry of db.history) {
-            entry.checks = 0;
-            entry.legacy = true;
-        }
-        if (db.round === 0 && !db.ended)
-            db.resolve = 3;
-        // Перенос старых 19 локусов в ближайшие по смыслу новые.
-        // Базовые характеристики и число копий не изменяются.
-        const ids = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 22, 14, 30, 12, 15, 17, 16, 19, 18, 11, 10, 23, 26, 21, 20, 28, 25, 13, 27];
-        function migrate(obj) {
-            if (!obj || typeof obj !== 'object')
-                return;
-            if (Array.isArray(obj.dna) && obj.dna.length === ids.length) {
-                const remap = (values, init) => {
-                    const result = features.map(init);
-                    ids.forEach((g, j) => result[g] = values[j]);
-                    return result;
-                };
-                obj.dna = remap(obj.dna, () => 0);
-                if (obj.origin) {
-                    const o = obj.origin;
-                    o.inherited = remap(o.inherited, () => [0, 0]);
-                    for (const k of ['defects', 'mutations'])
-                        o[k] = o[k].map(g => ids[g]);
-                }
-                applyStats(obj);
+        const delta = Math.max(0, Math.min(110, ms - previous));
+        previous = ms;
+        if (!waiting && !done && !stopped && !modal.open && !document.hidden) {
+            if (entranceMs > 0) {
+                entranceMs -= delta;
+                sceneFrame = requestAnimationFrame(frame);
                 return;
             }
-            Object.values(obj).forEach(migrate);
+            elapsed += delta * .001 * rate;
+            clock.style.width = clamp01(elapsed / duration) * 100 + '%';
+            if (breaking && !next)
+                caption.textContent = 'Диверсия · новый лимит врага 9';
+            while (next < events.length && elapsed >= events[next].at) {
+                const e = events[next++], side = e.a.side;
+                sums[side] += e.points;
+                if (!scouting)
+                    $('sum' + side).textContent = fmt(sums[side]);
+                caption.textContent = (side ? 'Враг' : 'Союзник') + ' · ' + nameOf(e.a.p) + ' атакует · ' + (scouting ? elements[e.a.p.gene] : '+' + fmt(e.points) + ' к силе отряда');
+            }
+            if (elapsed >= duration)
+                return advance();
+            if (!quiet())
+                draw(elapsed);
         }
-        migrate(db);
-        if (db.combatVersion !== 3)
-            for (const r of db.journal)
-                r.lost = r.lost.map(g => ids[g]);
-        db.combatVersion = 4;
+        else if (canvas.clientWidth !== stage.w || canvas.clientHeight !== stage.h)
+            draw(elapsed);
+        sceneFrame = requestAnimationFrame(frame);
     }
-    delete db.pending;
-    chapter = Math.min(3, Math.floor(db.round / 3));
-    if (db.trip) {
-        session = db.trip;
-        view = 'road';
-        paused = true;
-        if (session.policy)
-            model = rulesFor(session.team, session.enemy);
-    }
-    else if (db.report && db.history.length) {
-        session = db.history[0];
-        view = 'report';
-    }
+    draw(0);
+    sceneFrame = requestAnimationFrame(frame);
 }
-// Приспособленность оценивается для тройки в контексте уже сыгранного боя.
-// Подмена выполняется только над копией и не выдаёт повторных наград.
-function swapExperiment(t) {
-    const pool = db.list.filter((p) => !t.team.some((x) => x.uid === p.uid));
-    if (!pool.length)
-        return '';
-    return `<div class="geneLab"><label>Вместо ${pick('oldSlot', t.team.map((p, i) => i + 1 + '. ' + identity(p) + ' · ' + classes[skill(p)][0]))}</label>
- <select aria-label="Замена" id="newUnit">${pool.map((p) => `<option value="${p.uid}">${identity(p)} · ${classes[skill(p)][0]} · ${p.v.join(' / ')} · ${activeList(p).map(g => features[g]).join(', ')}</option>`).join('')}</select>
- ${btn('simulate', 'Проверить замену')}</div>`;
+const steps = [];
+function lesson(chapter, rows) {
+    for (const [focus, title, text, action] of rows)
+        steps.push({ chapter, focus, title, text, action });
 }
-function simulate() {
-    const team = copy(session.team), p = findPet(val('newUnit')), slot = val('oldSlot');
-    if (!p || !team[slot] || team.some(x => x.uid === p.uid))
+lesson('Разведка', [
+    ['foe:11', 'Кого выберет враг?', 'Тренировка идёт отдельно от партии. Враг максимизирует силу (меч) при весе до 10 (мешок). Попробуй начать с самого сильного. Нажми на Волка в верхнем ряду.'],
+    ['foe:14', 'Осталось 4 места', 'Волк весит 6 и даёт 65 силы. Орёл весит 4 и даёт 44. Добавь его к прогнозу.'],
+    ['clear:0', '109 силы. Можно лучше?', 'Лимит заполнен, но это ещё не максимум. Сними прогноз, чтобы проверить вариант без Волка.'],
+    ['.squadHint', 'Сколько силы даёт единица веса?', 'КПД помогает наметить состав. У Змеи он самый высокий — 39 силы при весе 3. Проверим, выгодно ли её брать.', 'next'],
+    ['foe:15', 'Начни со Змеи', 'Выбери Змею с КПД 13. Останется 7 единиц веса.'],
+    ['foe:12', 'Добавь Медведя', 'Из тех, кто помещается, у Медведя самый высокий КПД. Он даёт 58 силы за 5 единиц веса.'],
+    ['foe:16', 'Используй остаток', 'Паук весит 2 и даёт 13 силы. Добавь его к прогнозу.'],
+    ['clear:0', '110 силы. А без Змеи?', 'Даже самый высокий КПД не гарантирует максимум. Сними прогноз и проверь, что поместится без Змеи.'],
+    ['foe:12', 'Отметь свой прогноз', 'Верхний ряд — предположение о выборе врага. Твои отметки не меняют его решение. Выбери Медведя.'],
+    ['foe:13', 'Заполни остальные 5 мест', 'Добавь Лису. Враг выберет эту пару по базовой силе. Стихии он не учитывает.'],
+    ['.key', 'Как использовать слабость', 'У обоих врагов кислота. Иди по часовой стрелке. Огонь бьёт кислоту, кислота — камень, камень — воду, вода — огонь. Каждый наш огненный боец получит +10% за двух соперников. Каждый враг потеряет по 5% за каждого огненного бойца.', 'next']
+]);
+lesson('Селекция', [
+    ['.heading [data-k="lab"]', 'Нужен огненный напарник', 'У нашего Волка огонь и вес 6. Змея весит 4, но вместе они дают лишь 91 базовой силы. Открой ковен, чтобы вывести более сильного напарника весом до 4.', 'lab'],
+    ['breed:6', 'Родитель А задаёт стихию', 'Выбери Паука. Он лёгкий, а рядом с надписью «Скрыт» у него огонь. Эту копию можно сделать активной у потомка.'],
+    ['breed:1', 'Родитель Б передаёт скрытый ген', 'Выбери Волка за высокую силу. HP, атака и метаболизм потомка зависят от обоих родителей. Скрещивание с близким родственником может увеличить вес.'],
+    ['gene:0:1', 'Активируй скрытый огонь', 'Сейчас потомку досталась бы вода Паука. Нажми «◇ Огонь» у родителя А. Только активная стихия влияет на этот бой.'],
+    ['gene:1:1', 'Сохрани ген для будущей линии', 'Выбери скрытую кислоту Волка у родителя Б. У Рыси останется активным огонь, а кислоту она сможет передать своим потомкам.'],
+    ['.source.result', 'Проверь прогноз', 'У Рыси ожидается 41–43 силы. Мутация меняет HP на единицу или оставляет их прежними. Вес при любом из этих исходов равен 4. Вместе с Волком получится ровно 10.', 'next'],
+    ['birth', 'Выведи Рысь', 'Нажми «Вывести потомка». Рождение стоит одну из двух попыток. Родители остаются доступны. В основной партии попытки сохранятся.'],
+    ['.log:last-of-type', 'Результат скрещивания', 'В журнале показаны фактическая сила, вес, мутация и обе стихии Рыси. Сравни их с прогнозом.', 'next'],
+    ['.wide[data-k="close"]', 'Пора собрать отряд', 'Рысь уже в твоей популяции. Вернись к отряду.', 'close'],
+    ['pick:1', 'Выбери Волка', 'Теперь нижний ряд. У твоего Волка огонь, вес 6 и сила 56. Добавь его в отряд.'],
+    ['pick:7', 'Добавь Рысь', 'Осталось 4 места. Выбери Рысь, чтобы оба твоих бойца получили преимущество против кислоты.'],
+    ['fight', 'Проверь прогноз в бою', 'Сравни прогноз с шестью шагами Беллмана. На шаге с Лисой посмотри, кто сменит Волка. Для перехода к бою нажми «На арену» или дождись конца расчёта.']
+]);
+lesson('Диверсия', [
+    ['.arena', 'Сверь прогноз', 'Враг действительно выставил Медведя и Лису. Их общий вес 10, сила 113. Первая стычка раскрыла состав без потерь.', 'next'],
+    ['.reserves', 'Что изменит диверсия?', 'Если разрушить мост, врагу останется 9 мест. Медведь и Лиса вместе не поместятся. Беллман пересоберёт всю армию. Какая пара сильнее при новом лимите?', 'quiz'],
+    ['.choice .buttons', 'Решение за тобой', 'Волк и Змея дают 104 силы, но оба водяные. Вода сильнее твоего огня. Против воды выгоден камень. Сохрани мост или проверь, чем обернётся диверсия.', 'resolve'],
+    ['.review .three article:nth-child(2)', 'Сравни оба исхода', '', 'finish']
+]);
+function snapshot() {
+    return { db: structuredClone(db), pair: pair.slice(), alleles: alleles.slice(), sortBy, rate, scroll: window.scrollY,
+        panel: modal.open ? 'lab' : '' };
+}
+let original = null;
+let stepIndex = 0;
+let checkpoints = [];
+let spotTarget = null;
+const training = () => original !== null;
+function clearGuide() {
+    $('coach')?.remove();
+    $('focusBox')?.remove();
+    hideTip();
+    spotTarget = null;
+}
+function startLesson() {
+    if (training() || (db.phase !== 'prep' && !document.body.classList.contains('welcome')))
         return;
-    const title = identity(team[slot]) + ' → ' + identity(p);
-    team[slot] = copy(p);
-    compareExpedition(session, team, title);
-}
-function compareExpedition(t, team, title) {
-    if (!canCheck(t))
-        return;
-    const other = planDungeon(team, t.round);
-    if (t.checks > 0)
-        t.checks--;
-    if (t.checks === -1 && t.experiments.length >= 30)
-        t.experiments.shift();
-    t.experiments.push({ title, type: other.type, score: other.score });
-    const position = window.scrollY;
-    render();
-    window.scrollTo(0, position);
-    popup(`<h2>${title}</h2><strong>Осталось проверок · ${t.checks === -1 ? 'без ограничений' : t.checks + ' / 3'}</strong><p>Пересчёт с первого зала. Коллекция и награды не изменятся.</p>
- <h3>Было · ${t.type} · ${t.score} балл.</h3>${routePanel(t.team, t.battles)}
- <h3>После изменения · ${other.type} · ${other.score} балл.</h3>${routePanel(team, other.battles)}
- ${table(['Зал', 'Приказы до', 'Приказы после'], phases.map((name, j) => {
-        const orders = (sim, roster) => {
-            const b = sim.battles[j];
-            if (!b)
-                return '—';
-            const p = roster[b.slot];
-            return (identity(p) +
-                ' · ' +
-                b.policy.steps
-                    .map((s) => s.chosen.c === RETREAT ? 'Отход' : describe([p], s.chosen.c).split(' · ')[1])
-                    .join(' → '));
-        };
-        return [name, orders(t, t.team), orders(other, team)];
-    }))}`);
-}
-function canCheck(t) {
-    return view === 'report' && !db.trip && db.history[0] === t && (t.checks > 0 || t.checks === -1);
-}
-function experiments(t) {
-    const log = t.experiments?.length ? table(['Изменение', 'Исход', 'J', 'Разница'], t.experiments.map(x => [x.title, x.type, x.score, x.score - t.score])) : '';
-    if (!canCheck(t))
-        return '<h3>Что если</h3>' + log + msg('Проверки закрыты. Открой разбор последнего похода.');
-    const options = t.team.flatMap((p, i) => features.flatMap((name, g) => p.dna[g] ?
-        ['<option value="' + i + ':' + g + '">' + (i + 1) + '. ' + identity(p) + ' · ' + name + (active(p, g) ? '' : ' (скрыт)') + '</option>'] : []));
-    return `<section class="predict"><h3>Что если · ${t.checks === -1 ? 'тренировка без ограничений' : t.checks + ' из 3'}</h3>
-    <p>Одна проверка меняет одно условие исходного похода. Проверки закрываются при скрещивании или запуске следующего похода.</p>
-    ${log}${swapExperiment(t)}
-    ${options.length ? '<div class="geneLab"><label>Удалить обе копии гена <select id="knockout">' + options.join('') + '</select></label>' + btn('probeGene', 'Проверить без гена') + '</div>' : ''}</section>`;
-}
-function probeGene() {
-    if (!canCheck(session))
-        return;
-    const [slot, g] = id('knockout').value.split(':').map(Number);
-    const team = copy(session.team), p = team[slot];
-    if (!p?.dna[g])
-        return;
-    p.dna[g] = 0;
-    if (p.selected?.includes(g)) {
-        p.selected = p.selected.filter(j => j !== g);
-        const replacement = choices(p).find(j => !p.selected.includes(j));
-        if (replacement !== undefined)
-            p.selected.push(replacement);
-    }
-    applyStats(p);
-    compareExpedition(session, team, identity(p) + ' без признака «' + features[g] + '»');
-}
-function breed() {
-    const pair = parents.map(findPet);
-    if (view !== 'coven' || stage !== 2 || db.ended || pairProblem(pair))
-        return;
-    const leaving = retiring(pair), notice = leaving.length
-        ? 'Ковен навсегда покинут · ' + leaving.map(identity).join(', ')
-        : 'Оба родителя останутся в ковене.';
-    if (!confirm(`${pair.map(identity).join(' × ')}\n${notice}\nПотратить 1 эссенцию крови и получить одного потомка?`))
-        return;
-    const child = offspring(pair, scheme), lost = lastCopies(pair).filter((j) => !child.dna[j]);
-    const record = {
-        pair: copy(pair),
-        child: copy(child),
-        lost,
-        round: db.round,
-        leaving: leaving.map(identity),
-        essence: db.essence - 1,
-    };
-    const removed = new Set(leaving.map((p) => p.uid));
-    const slot = db.squad.findIndex((uid) => removed.has(uid));
-    db.squad = db.squad.filter((uid) => !removed.has(uid));
-    if (slot >= 0)
-        db.squad.splice(slot, 0, child.uid);
-    db.essence--;
-    pair.forEach((p) => p.breeds--);
-    db.list = db.list.filter((p) => !removed.has(p.uid));
-    db.list.push(child);
-    if (db.history.length)
-        db.history[0].checks = 0;
-    db.journal.unshift(record);
-    stage = scheme = 0;
-    parents = [];
-    filterRole = -1;
-    render();
+    original = snapshot();
+    db = fresh();
+    pair = [];
+    alleles = [false, false];
+    rate = 1;
+    sortBy = 'id';
+    document.body.classList.add('learning');
+    stepIndex = 0;
+    checkpoints = [];
     window.scrollTo(0, 0);
-    popup(`<div class="birth">${pet(child.n)}<h2>${identity(child)} · ${generationLabel(child.gen)}</h2>${classLabel(child, true)}${stats(child)}</div>
- ${abilityRows(child)}${birthDetails(record)}${btn('prepare', 'К отряду →', 'gold')}${btn('journal', 'Журнал отбора')}`);
-}
-function birthDetails(r) {
-    const { pair, child: p, lost } = r, o = p.origin;
-    return `<p>А · ${identity(pair[0])}　 Б · ${identity(pair[1])}　 Родство · ${o.kin?.label ? o.kin.label + ' · риск ' + o.kin.risk + '%' : Math.round(100 * o.kin) + '%'}</p>${r.leaving ? `<p>${r.leaving.length ? 'Покинули ковен · ' + r.leaving.join(', ') : 'Оба родителя остались'} · Эссенция −1, остаток ${r.essence}</p>` : ''}
- ${o.awakened ? msg('Пробудилась Божественная сила. Выбери её в геноме перед походом против Пожирателя звёзд.') : ''}
- ${o.growth ? `<div class="geneBudget"><b>Потенциал · ${statBudget(o.raw)} → ${statBudget(p.g)} / ${generationCap(p.gen)}</b><br>${o.rate ? traits[o.axis] + ' ' + o.rate + '%' : 'Без числовой мутации'} · Прирост +${o.growth}%${o.beforeCap > generationCap(p.gen) ? ' · До ограничения ' + o.beforeCap : ''}<br>${skillName(p)} · от родителя ${o.source ? 'Б' : 'А'}</div>` : ''}
- ${defectGenes.filter(j => active(p, j)).map(j => msg(defectLabels[severity(j)] + ' · ' + features[j] + ' — ' + effects[j])).join('')}
- <p>Скрытые признаки · ${hiddenList(p)}</p>
- ${lost.length ? msg('Утрачены последние копии в ковене · ' + lost.map((j) => features[j]).join(', ')) : ''}
- ${table(['Ген', 'Источник', 'От родителей', 'После мутации', 'Итоговая база'], traits.map((n, j) => [n, o.mask[j] ? 'Б' : 'А', o.raw[j], o.changed?.[j] ?? '—', p.g[j]]))}
- ${table(['Признак', 'Получено от А + Б', 'Изменение', 'Копии'], features.flatMap((f, j) => p.dna[j] || pair.some((a) => a.dna[j])
-        ? [
-            [
-                badge(j, !active(p, j)),
-                o.inherited[j].join(' + '),
-                o.awakened && j === DIVINE ? 'Сочетание стихий' : o.defects.includes(j)
-                    ? 'Родство'
-                    : o.mutations.includes(j)
-                        ? 'Мутация'
-                        : 'Наследование',
-                p.dna[j],
-            ],
-        ]
-        : []))}`;
-}
-function journal() {
-    return `<div class="line"><h1>Журнал отбора</h1>${btn('history', 'Бои')}</div>
- ${db.journal.map((r, i) => `<details class="rules" ${!i ? 'open' : ''}><summary>Бой ${r.round + 1} · ${r.pair.map(identity).join(' × ')} → ${identity(r.child)} · ${generationLabel(r.child.gen)}</summary>${stats(r.child)}${traitsOf(r.child)}${birthDetails(r)}</details>`).join('') || msg('После первого скрещивания здесь появятся источники генов, мутации и потери линий.')}`;
-}
-function generationLabel(n) {
-    return n ? 'Поколение ' + n : 'Основатель';
-}
-function identity(p) {
-    return names[p.n];
-}
-function ancestorName(uid) {
-    const parent = findPet(uid) ?? db.journal.flatMap((entry) => entry.pair).find((p) => p.uid === uid);
-    return parent ? identity(parent) : 'Неизвестный предок';
-}
-function traitsOf(p) {
-    return (activeList(p)
-        .map((j) => badge(j))
-        .join(' ') || 'Нет проявленных признаков');
-}
-function stats(p) {
-    return ('<div class="stats">' +
-        p.v.map((v, j) => '<span>' + icon(statIcons[j]) + ' ' + v + '</span>').join('') +
-        '</div>');
-}
-function hiddenList(p) {
-    return (features
-        .map((_, j) => (!active(p, j) && p.dna[j] ? badge(j, true) : ''))
-        .filter(Boolean)
-        .join(' ') || '—');
-}
-function roster(mode) {
-    const arrivals = new Set(db.history[0]?.loot?.map(p => p.uid) ?? []);
-    const rows = db.list
-        .filter((p) => filterRole < 0 || skill(p) === filterRole)
-        .slice()
-        .sort((a, b) => !db.round ? b.v[1] - a.v[1] :
-        Number(arrivals.has(b.uid)) - Number(arrivals.has(a.uid)) ||
-            a.skill - b.skill ||
-            b.gen - a.gen);
-    return `<div class="line"><h2>Популяция · ${db.list.length}</h2><div>${['Все', 'Выстрел', 'Исцеление', 'Щиты'].map((s, i) => btn('filter:' + (i - 1), s, filterRole === i - 1 ? 'on' : '')).join('')}${btn('codex', 'Гены')}</div></div>
- <div class="stock${db.round ? '' : ' startingStock'}">${rows
-        .map((p) => {
-        const selected = db.squad.includes(p.uid), chosen = parents.includes(p.uid);
-        const selectable = mode === 'team' || mode === 'pair';
-        const picked = mode === 'team' ? selected : chosen;
-        const blocked = (mode === 'pair' && (!db.essence || !p.breeds));
-        const marker = chosen
-            ? '✓ РОДИТЕЛЬ'
-            : blocked && mode === 'pair'
-                ? 'НЕДОСТУПЕН'
-                : selected
-                    ? 'ВЫБРАН'
-                    : arrivals.has(p.uid) ? 'НОВЫЙ' : '';
-        const action = mode === 'team' ? 'hero' : 'parent';
-        return `<article class="stockCard ${picked ? 'picked' : ''} ${selectable ? (blocked ? 'unavailable' : 'selectable') : ''}">
- ${selectable ? `<button class="pickCard" data-do="${action}:${p.uid}" aria-pressed="${picked}" aria-label="${picked ? 'Снять выбор' : 'Выбрать'} · ${identity(p)}, ${classes[skill(p)][0]}" ${blocked ? 'disabled' : ''}></button>` : ''}
- ${db.round ? `<small>Преимущества · ${activeList(p).filter(j => !flaw(j)).length}/${potential(p.gen)}　${marker}</small>${budgetLabel(p)}${fertility(p)}` : '<small>' + (marker || 'В РЕЗЕРВЕ') + '</small>'}
- <div class="stockHead">${pet(p.n)}<div><b>${identity(p)}</b><br>${stats(p)}</div></div>
- ${moveList(p)}
- <div class="badges">${traitsOf(p)}</div>
- ${!db.round || hiddenList(p) === '—' ? '' : '<small>Скрыты или отключены</small><div class="badges">' + hiddenList(p) + '</div>'}
- <div class="rowActions">${btn('inspect:' + p.uid, mode === 'team' && choices(p).length > potential(p.gen) ? 'Выбрать гены' : 'Геном')}${mode === 'pair' ? btn('dismiss:' + p.uid, 'Отпустить', 'withdraw') : ''}</div></article>`;
-    })
-        .join('') || msg('Нет бойцов с этим приёмом.')}</div>`;
-}
-function inspectPet(uid) {
-    const p = findPet(uid);
-    if (!p)
-        return;
-    popup(`<h2>${identity(p)} · ${generationLabel(p.gen)}</h2>${classLabel(p, true)} · ${classes[skill(p)][2]}${stats(p)}${fertility(p)}${budgetLabel(p)}<p>Базовые гены · ${p.g.map((v, i) => traits[i] + ' ' + v).join(' · ')}</p>
- <p>Родители · ${p.family[0]?.map(ancestorName).join(' и ') || 'основатель'}.</p>
- ${moveList(p)}${selectionPanel(p)}${abilityRows(p)}<h3>Скрытые или подавленные признаки</h3>${hiddenList(p)}
- <p>Проявляется до ${potential(p.gen)} преимуществ по твоему выбору. Ограничения на недостатки нет.</p>
- ${table(['Признак', 'Копии', 'Нужно', 'Эффект'], features.flatMap((f, j) => p.dna[j] ? [[badge(j, !active(p, j)), p.dna[j] + '/2', dominant(j) ? 1 : 2, effects[j]]] : []))}
- <p>Предки · ${p.family
-        .map((a) => a.map(ancestorName).join(', '))
-        .filter(Boolean)
-        .join(' ← ') || 'нет'}</p>`);
-}
-function defectGuide() {
-    return `<details class="rules"><summary>Справочник · 21 наследственный дефект</summary>
-  <p>◇ Одна копия скрыта. Две включают эффект в каждой дуэли. Безмолвие не снимает дефекты.</p>
-  ${defectLabels.map((label, i) => `<details class="rules"><summary style="color:${defectColors[i]}">${label} · 7</summary>
-  ${table(['Дефект', 'Эффект'], defectGenes.filter(g => severity(g) === i).map(g => [badge(g), effects[g]]))}</details>`).join('')}
-  <p>За одно рождение · 90% без новой мутации признака, 5% незначительный дефект, 2% серьёзный, 1% критический, 2% преимущество. Мутация дефекта сразу даёт две копии. Изменения HP и атаки считаются отдельно.</p></details>`;
-}
-function coven() {
-    if (!db.round)
-        return msg('Пройди Ворота изгнанных, чтобы открыть селекцию.') + btn('prepare', 'Собрать отряд');
-    const pair = parents.map(findPet);
-    const header = `<div class="line"><h1>Ковен</h1><span class="essence">${icon('drop')} Эссенция крови · ${db.essence}</span><div>${btn('journal', 'Журнал отбора')}${btn('home', 'В крепость')}</div></div>
- <div class="stepsNew">${['Родители', 'Наследование', 'Риски'].map((n, i) => btn('stage:' + i, i + 1 + ' · ' + n, i === stage ? 'on' : '', i > stage)).join('')}</div>`;
-    if (!stage)
-        return (header + defectGuide() +
-            msg('Божественная сила открывается у потомка, получившего Огненную кровь и Вечную мерзлоту. Активируй её в геноме перед финальным боем.') +
-            msg(!db.essence
-                ? 'Эссенция закончилась. За первые три подземелья можно получить 4, 5 и 6 единиц.'
-                : pair.length
-                    ? 'Выбери любого другого бойца. Повторная пара разрешена.'
-                    : 'Выбери двух бойцов с любыми приёмами. За 1 эссенцию родится один потомок. Каждый родитель уходит после своего второго скрещивания.') +
-            roster('pair'));
-    const [a, b] = pair, gen = 1 + Math.max(a.gen, b.gen), kin = relation(a, b);
-    const banner = `<div class="pairPortraits">${pair.map((p, j) => `<div>${pet(p.n)}<div><b>${j ? 'Б' : 'А'} · ${identity(p)} · ${generationLabel(p.gen)}</b>${stats(p)}${budgetLabel(p)}${classLabel(p)}${traitsOf(p)}${fertility(p)}<br>${btn('inspect:' + p.uid, 'Геном', 'small')}</div></div>`).join('')}<div><div><h2>${generationLabel(gen)}</h2>Предел · ${generationCap(gen)} очков<br>До ${potential(gen)} преимуществ<br>${skill(a) === skill(b) ? skillName(a) + ' · 100%' : skillName(a) + ' · 50%<br>' + skillName(b) + ' · 50%'}</div></div></div>`;
-    if (stage === 1) {
-        const mask = maskFor(scheme), rawBudget = statBudget(inheritedStats(pair, scheme)), cap = generationCap(gen);
-        return (header +
-            banner +
-            `<section><h2>Наследование характеристик</h2>
- ${schemes.map((v, i) => btn('scheme:' + i, v, scheme === i ? 'on' : '')).join('')}
- <div class="genes">${mask.map((k, j) => `<div class="source${k}">${icon(statIcons[j])} ${traits[j]}<h2>${k ? 'Б' : 'А'} → ${pair[k].g[j]}</h2></div>`).join('')}</div>
- <div class="geneBudget"><b>До мутации · ${rawBudget} очков</b>　Предел поколения · ${cap} ${rawBudget > cap ? ' · Избыток будет уменьшен пропорционально' : ''}</div>
- <p>Один случайный ген может снизиться на 5% (шанс 15%) или на 15% (шанс 10%). Затем потенциал растёт на 5–10% с округлением до целых очков. Итог зависит от выбранной схемы.</p>
- <h2>Парные признаки</h2>${awakeningHint(pair)}<p>Потомок получает по случайной копии от каждого. Мутация признака возможна один раз за рождение (10%). Доминантному нужна одна копия, рецессивному две.</p>
- ${table(['Признак', 'А', 'Б', 'Нужно', 'В бою'], features.flatMap((_, j) => a.dna[j] || b.dna[j]
-                ? [[badge(j), a.dna[j] + '/2', b.dna[j] + '/2', dominant(j) ? 1 : 2, effects[j]]]
-                : []))}
- ${btn('risks', 'Оценить риски →', 'gold wide')}</section>`);
-    }
-    const shared = defectGenes.filter((j) => a.dna[j] && b.dna[j]);
-    const rare = lastCopies(pair), problem = pairProblem(pair);
-    return (header +
-        banner + awakeningHint(pair) +
-        `<section><h2>${kin.label} · ${kin.risk}% риска</h2><p>Это риск дополнительного дефекта. Наследование и мутации рассчитываются отдельно.${kin.risk >= 50 ? ' При срабатывании возможен второй дефект.' : ''}</p>
- <div class="bloodSummary">${pair.map((p, j) => `<span>${j ? 'Б' : 'А'} · ${identity(p)}<br><b>${p.breeds === 1 ? 'Покинет ковен' : 'Останется · ещё 1 раз'}</b></span>`).join('')}<span>Эссенция крови<br><b>${db.essence} → ${db.essence - 1}</b></span></div>
- <details class="rules"><summary>Как определяется риск?</summary>По трём поколениям предков. Нет общих предков — 0%, дальнее родство — 10%, двоюродные — 25%, один общий родитель — 50%, два общих родителя или родитель и потомок — 75%. Учитывается наибольший риск.</details>
- <h3>Общие дефекты · до мутаций и влияния родства</h3>
- ${shared.length ? table(['Признак', 'Тяжесть', 'Две копии', 'В бою'], shared.map(j => [badge(j), defectLabels[severity(j)], (25 * a.dna[j] * b.dna[j]) + '%', effects[j]])) : 'Нет совпадений. Потомок может стать носителем.'}
- <p>При срабатывании риска родства первыми проявляются скрытые дефекты потомка, затем семейные, затем новые.</p>${defectGuide()}
- <h3>Последние носители в ковене</h3>${rare.map((j) => badge(j)).join(' ') || 'Нет'}<p>Если потомок не унаследует эти копии, вернуть их можно через мутацию или нового основателя.</p>
- <p>Популяция · ${db.list.length} → ${db.list.length + 1 - retiring(pair).length}</p>
- ${problem ? msg(problem) : ''}
- ${btn('stage:1', '← Изменить схему')}${btn('breed', 'Скрестить · 1 эссенция', 'gold', !!problem)}</section>`);
-}
-function lastCopies(pair) {
-    pair = retiring(pair);
-    return features.map((_, j) => j).filter((j) => pair.some((p) => p.dna[j]) && !db.list.some((p) => !pair.includes(p) && p.dna[j]));
-}
-function fertility(p) {
-    return `<span class="fertility" data-tip="После второго скрещивания родитель навсегда покидает ковен">Скрещивания · осталось ${p.breeds}/2 <b>${p.breeds === 2 ? '◆ ◆' : '◆ ◇'}</b></span>`;
-}
-function budgetLabel(p) {
-    return `<span class="potential" data-tip="Базовые гены до эффектов. HP + удвоенная атака. Пределы поколений — 26, 30, 33, 36, 38 и 39.">Потенциал · ${+statBudget(p.g).toFixed(1)} / ${generationCap(p.gen)}</span>`;
-}
-function choices(p) {
-    return goodGenes.filter(g => expressed(p, g));
-}
-function selectionPanel(p) {
-    const available = choices(p), cap = potential(p.gen);
-    if (!['prepare', 'population'].includes(view) || db.trip || available.length <= cap)
-        return '';
-    const count = activeList(p).filter(g => !flaw(g)).length;
-    return `<section class="loadout"><h3>Активные преимущества · ${count} / ${cap}</h3>
-    <p>Сними отметку, чтобы освободить место. Без отметок действует первый набор. Наследуются все копии.</p>
-    ${available.map(g => btn('trait:' + p.uid + ':' + g, (active(p, g) ? '✓ ' : '○ ') + features[g] + '<small>' + effects[g] + '</small>', active(p, g) ? 'on' : '', !active(p, g) && !!p.selected?.length && cap > 1 && count >= cap)).join('')}
-    ${btn('trait:' + p.uid + ':-1', 'По умолчанию')}</section>`;
-}
-function chooseTrait(uid, g) {
-    const p = findPet(uid);
-    if (!p || db.trip || db.ended || !['prepare', 'population'].includes(view))
-        return;
-    const cap = potential(p.gen);
-    if (choices(p).length <= cap)
-        return;
-    if (g === -1)
-        delete p.selected;
-    else {
-        if (!choices(p).includes(g))
-            return;
-        // Первое нажатие вместо полного автоматического набора допускает прямую замену.
-        const list = p.selected?.length ? p.selected : activeList(p).filter(j => !flaw(j));
-        if (list.includes(g))
-            p.selected = list.filter(j => j !== g);
-        else if (list.length < cap)
-            p.selected = [...list, g];
-        else if (!p.selected?.length || cap === 1)
-            p.selected = [...list.slice(0, cap - 1), g];
-        else
-            return;
-    }
-    applyStats(p);
-    const position = id('modal').scrollTop;
     render();
-    inspectPet(uid);
-    id('modal').scrollTop = position;
+    guide();
 }
-function awakeningHint(pair) {
-    const chance = (g) => 1 - (1 - pair[0].dna[g] / 2) * (1 - pair[1].dna[g] / 2);
-    return msg('Шанс получить обе стихии до мутаций · ' + (100 * chance(0) * chance(1)).toFixed(1) + '%. Их сочетание пробуждает Божественную силу. Готовая сила также наследуется отдельно.');
+function loadLessonState(s) {
+    clearGuide();
+    modal.close();
+    db = structuredClone(s.db);
+    pair = s.pair.slice();
+    alleles = s.alleles.slice();
+    sortBy = s.sortBy;
+    rate = s.rate;
+    render();
+    if (s.panel === 'lab')
+        lab();
+    window.scrollTo(0, s.scroll);
 }
-function lessonText() {
-    return `<h2>Четыре колокола</h2><ol class="guideList">
-  <li><b>Ворота изгнанных · собери отряд.</b> На карте можно изучить врагов всех районов. Начни с хранителя. Выбери три карточки из пяти. Щит, выстрел и исцеление доступны по одному разу за дуэль. Обычный удар наносит урон по атаке. После блока один ход отдыха. Если блокировать на первом ходу, следующий блок доступен на третьем.</li>
-  <li><b>Посмотри бой.</b> Тактик выбирает дуэлянта и приёмы с учётом следующих залов. Здоровье сохраняется, приёмы обновляются. В разборе сравни маршрут с вариантом, где в первом зале потери минимальны. На первом уровне проверки не ограничены. Дальше доступны три проверки на поход.</li>
-  <li><b>Собор пустых · выбери родителей.</b> После первой победы откроется ковен. Потомок получает HP одного родителя и атаку другого. Потенциал равен HP плюс удвоенная атака. В начале это 26 очков. С мутацией показатель может снизиться, затем бюджет растёт на 5–10% в пределах поколения.</li>
-  <li><b>Трон без солнца · следи за родством.</b> Одна попытка стоит одну эссенцию. После второго скрещивания родитель покидает ковен. Родственные пары повышают риск дефектов. Одна копия дефекта скрыта, две дают эффект. У двух носителей по одной копии шанс проявления у потомка равен 25% до мутации и влияния родства. Выбери активные преимущества в геноме. Недостатки отключить нельзя.</li>
-  <li><b>Пасть вечности · пробуди Божественную силу.</b> Сохрани Огненную кровь и Вечную мерзлоту. Потомок с обеими стихиями открывает Божественную силу. Активируй её перед боем с Пожирателем звёзд.</li>
-  <li><b>Береги ковен.</b> В первом районе стойкость не расходуется. Со второго района победа даёт +1 стойкость до трёх, отступление −1, поражение −2. При нуле кампания завершится. После похода здоровье полностью восстанавливается. За первые три района приходят по три основателя и 4, 5, 6 эссенций соответственно.</li>
-  </ol>${charter()}`;
+function exitLesson() {
+    if (!original)
+        return;
+    const state = original;
+    original = null;
+    checkpoints = [];
+    document.body.classList.remove('learning');
+    loadLessonState(state);
+    document.querySelector('[data-k="learn"]')?.focus({ preventScroll: true });
 }
-function opening() {
-    return `<section class="prologue">${landscape()}<div><small>ПЯТЬ ОСНОВАТЕЛЕЙ　 /　 ЧЕТЫРЕ КОЛОКОЛА</small><h1>Последний звон</h1>
- <p>Пять существ укрылись в крепости. Изучи врагов за Воротами изгнанных и выбери троих для первого похода.</p>
- <div class="crew founders">${db.list.map(p => `<div>${pet(p.n)}<h2>${identity(p)}</h2>${stats(p)}${traitsOf(p)}</div>`).join('')}</div>
- ${btn('oath', 'Войти в крепость →', 'gold')}${btn('help', 'Как играть')}</div></section>`;
+function backTo(index) {
+    stepIndex = index;
+    loadLessonState(checkpoints[index]);
+    checkpoints.length = index + 1;
+    guide();
+}
+function nextLesson() {
+    clearGuide();
+    stepIndex++;
+    guide();
+}
+function locateCoach() {
+    const box = $('focusBox'), coach = $('coach');
+    if (!box || !coach || !spotTarget)
+        return;
+    const r = spotTarget.getBoundingClientRect();
+    Object.assign(box.style, { left: r.left - 5 + 'px', top: r.top - 5 + 'px', width: r.width + 10 + 'px', height: r.height + 10 + 'px' });
+    const w = coach.offsetWidth, h = coach.offsetHeight;
+    let left = r.left + (r.width - w) / 2, top = r.bottom + 16;
+    if (top + h > innerHeight - 8) {
+        if (r.top >= h + 22)
+            top = r.top - h - 16;
+        else if (r.left > w + 26 || r.right + w + 26 < innerWidth) {
+            left = r.left > w + 26 ? r.left - w - 16 : r.right + 16;
+            top = r.top + (r.height - h) / 2;
+        }
+        else
+            top = r.top > innerHeight - r.bottom ? 10 : innerHeight - h - 10;
+    }
+    coach.style.left = Math.max(9, Math.min(innerWidth - w - 9, left)) + 'px';
+    coach.style.top = Math.max(8, Math.min(innerHeight - h - 8, top)) + 'px';
+}
+function guide() {
+    if (!training())
+        return;
+    clearGuide();
+    const step = steps[stepIndex], root = modal.open ? modal : document.body;
+    if (['scout', 'final', 'reform'].includes(db.phase)) {
+        $('game').insertAdjacentHTML('beforeend', btn('quitLesson', 'Выйти из обучения', 'lessonExit'));
+        return;
+    }
+    const target = root.querySelector(step.focus.startsWith('.') ? step.focus : '[data-k="' + step.focus + '"]');
+    if (!target) {
+        exitLesson();
+        toast('Не удалось открыть шаг. Партия восстановлена.');
+        return;
+    }
+    checkpoints[stepIndex] = snapshot();
+    const end = step.action === 'finish';
+    const body = end ? (db.limit === 9 ? 'Вода победила огонь, хотя сила врага упала со 113 до 104. С целым мостом у врага осталась бы кислота, и ты бы выиграл.' : 'Огонь победил кислоту. Если бы мост рухнул, враг взял бы двух водяных бойцов и выиграл. Диверсия полезна, когда твой отряд готов к новому составу.') : step.text;
+    const controls = step.action === 'quiz' ? '<div class="answers">' + btn('answerA', 'Медведь + Орёл') + btn('answerB', 'Волк + Змея') + '</div>' : end ? btn('replayBridge', 'Другой исход') + btn('quitLesson', 'К своей партии', 'primary') : step.action === 'next' ? btn('nextLesson', 'Далее →', 'primary') : '';
+    root.insertAdjacentHTML('beforeend', `<div id="focusBox"></div><aside id="coach" aria-label="Обучение" aria-live="polite">
+ <div class="guideTop"><label>${step.chapter} · ${stepIndex + 1} / ${steps.length}</label>${btn('quitLesson', 'Выйти', 'leave')}</div>
+ <div class="guideBar"><i style="width:${100 * (stepIndex + 1) / steps.length}%"></i></div>
+ <h3>${step.title}</h3><p>${body}</p><div id="guideHint" role="status"></div>
+ <div class="guideButtons">${stepIndex && !end ? btn('guideBack', '← Назад', 'back') : ''}${controls || '<small>' + (step.action === 'resolve' ? 'Выбери действие' : 'Нажми на выделенный элемент') + '</small>'}</div></aside>`);
+    spotTarget = target;
+    const r = target.getBoundingClientRect();
+    if (r.top < 15 || r.bottom > innerHeight - 20 || modal.open) {
+        target.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
+    const focus = target.matches('button') ? target : $('coach').querySelector('.primary,.answers button') || target.querySelector('button');
+    focus?.focus({ preventScroll: true });
+    locateCoach();
+    requestAnimationFrame(locateCoach);
+}
+function hint(text) {
+    if (!$('guideHint'))
+        return;
+    $('guideHint').innerText = text;
+    locateCoach();
+}
+// Пропускаем только действие текущего шага. Обработчики самой игры
+// остаются общими для обучения и обычного прохождения.
+function tutorialClick(e) {
+    const element = e.target;
+    const button = element.closest('button[data-k]');
+    const action = button?.dataset.k;
+    if (element.closest('[data-element]'))
+        return;
+    if (action === 'learn' && !training()) {
+        startLesson();
+        return;
+    }
+    if (!training())
+        return gameClick(e);
+    if (action === 'quitLesson')
+        return exitLesson();
+    if (action === 'guideBack')
+        return backTo(stepIndex - 1);
+    if (action === 'replayBridge') {
+        const previous = db.limit;
+        backTo(steps.findIndex(s => s.action === 'resolve'));
+        hint('Попробуй теперь ' + (previous === 9 ? 'сохранить мост.' : 'разрушить мост.'));
+        return;
+    }
+    if (action === 'nextLesson')
+        return nextLesson();
+    if (action === 'answerA')
+        return hint('Медведь и Орёл дают 58 + 44 = 102. Проверь сумму 65 + 39 при том же весе.');
+    if (action === 'answerB')
+        return nextLesson();
+    if (['scout', 'reform', 'final'].includes(db.phase)) {
+        if (['stop', 'rate', 'skip', 'prevDraft', 'nextDraft', 'deploy'].includes(action))
+            gameClick(e);
+        return;
+    }
+    const step = steps[stepIndex];
+    if (step.action === 'resolve' ? ['resolve:9', 'resolve:10'].includes(action) : button === spotTarget && action === (step.action || step.focus)) {
+        gameClick(e);
+        return nextLesson();
+    }
+    e.preventDefault();
+    if (!element.closest('#coach'))
+        hint('Выполни действие в золотой рамке или выйди из тренировки.');
+}
+window.addEventListener('resize', locateCoach);
+document.addEventListener('scroll', locateCoach, true);
+document.addEventListener('keydown', e => {
+    if (!training())
+        return;
+    if (e.key === 'Escape') {
+        e.preventDefault();
+        exitLesson();
+        return;
+    }
+    if (e.key !== 'Tab' || !spotTarget)
+        return;
+    const list = [...document.querySelectorAll('button:not(:disabled),input')].filter(el => el.closest('#coach') || el === spotTarget ||
+        (steps[stepIndex].action === 'resolve' && el.dataset.k?.startsWith('resolve:')));
+    e.preventDefault();
+    const i = list.indexOf(document.activeElement);
+    list[(i + (e.shiftKey ? -1 : 1) + list.length) % list.length]?.focus({ preventScroll: true });
+});
+// Снимок решения после добавления каждой карты в резерв.
+// Используем ту же таблицу и те же правила равенства, что в самом бою.
+function formationSteps(pool, limit) {
+    const { grid } = bellman(pool, limit);
+    const unpack = (cell) => cell.ids.map(j => pool[j]);
+    return pool.map((candidate, j) => {
+        const remaining = limit - candidate.w;
+        const prior = grid[j][limit], best = grid[j + 1][limit];
+        const rest = remaining >= 0 ? grid[j][remaining] : null;
+        return { candidate, remaining, prior: unpack(prior), rest: rest ? unpack(rest) : [],
+            withValue: rest ? candidate.power + rest.value : null, withoutValue: prior.value,
+            row: grid[j + 1], best: unpack(best), take: best.take };
+    });
+}
+const formationNames = (t) => t.map(nameOf).join(' + ') || 'Пустой отряд';
+function tokens(t) {
+    return t.map(p => `<span class="seal" data-id="${p.id}" title="${nameOf(p)} · вес ${p.w} · сила ${p.power}">${portrait(p)}</span>`).join('');
+}
+function flyPortrait(p, from, to, host, delay = 0, ms = 520) {
+    if (quiet() || !from.width || !to.width)
+        return;
+    const token = document.createElement('span');
+    token.className = 'seal flight';
+    token.innerHTML = portrait(p);
+    token.setAttribute('aria-hidden', 'true');
+    const x = to.left + to.width / 2 - from.left - from.width / 2;
+    const y = to.top + to.height / 2 - from.top - from.height / 2;
+    Object.assign(token.style, { left: from.left + 'px', top: from.top + 'px', width: from.width + 'px', height: from.width + 'px' });
+    host.append(token);
+    const a = token.animate([
+        { transform: 'translateY(0) scale(1)', opacity: .95 },
+        { offset: .44, transform: `translate(${x * .42}px,${y * .42 - 35}px) scale(1.18) rotate(-7deg)`, opacity: 1 },
+        { transform: `translate(${x}px,${y}px) scale(${to.width / from.width})`, opacity: 1 }
+    ], { duration: ms, delay, easing: 'cubic-bezier(.27,.1,.23,1)', fill: 'both' });
+    a.onfinish = () => token.remove();
+    return a;
+}
+function predictFlight(id, source) {
+    const dest = document.querySelector('.forecastTokens [data-id="' + id + '"]');
+    const p = enemy.find(p => p.id === id);
+    if (!dest || !p || quiet())
+        return;
+    const origin = new DOMRect(source.x + source.width / 2 - 29, source.y + source.height / 2 - 29, 58, 58);
+    flyPortrait(p, origin, dest.getBoundingClientRect(), $('game'), 0, 380);
+    dest.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, delay: 345, fill: 'backwards' });
+}
+function formationScreen() {
+    const bridge = db.limit === 9, forecast = bridge ? bellman(enemy, 10).team : guess();
+    return `<section class="muster" id="muster">
+ <div class="musterHead"><div><label>${bridge ? 'Диверсия · снабжение 10 → 9' : 'Разведка · лимит веса 10'}</label><h1>${bridge ? 'Враг меняет строй' : 'Сбор вражеского отряда'}</h1></div>
+ <div class="prediction"><span>${tokens(forecast)}</span><div><label>${bridge ? 'До диверсии' : 'Твой прогноз'}</label>
+ <b>${forecast.length ? formationNames(forecast) + ' · ' + strength(forecast) : 'Без прогноза'}</b></div></div></div>
+ <div class="bench">${enemy.map((p, j) => `<div id="bench${j}" class="reserveToken"><span class="seal">${portrait(p)}</span><strong>${nameOf(p)}</strong>${stats(p)}</div>`).join('')}</div>
+ <div class="staging">
+ <div class="compare" aria-live="polite" id="comparison"></div>
+ <div class="linebox"><label id="lineLabel">Лучший состав сейчас</label>
+ <div id="ranks"></div><div id="totals"></div></div></div>
+ <div class="controlStrip">${btn('prevDraft', '← Назад')}${btn('stop', 'Ⅱ Пауза')}${btn('nextDraft', 'Шаг →')}${btn('rate', '×' + rate)}
+ ${btn('deploy', 'На арену ' + icon('arrow'), 'primary')}</div>
+ <div class="track"><div id="draftTime"></div></div></section>`;
+}
+let controlDraft;
+function startFormation() {
+    const host = $('muster'), limit = db.limit;
+    const rows = formationSteps(enemy, limit);
+    const prev = host.querySelector('[data-k="prevDraft"]');
+    const next = host.querySelector('[data-k="nextDraft"]');
+    const stop = host.querySelector('[data-k="stop"]');
+    const speedButton = host.querySelector('[data-k="rate"]');
+    let index = 0, elapsed = 0, settled = false, previous = performance.now(), paused = false;
+    let running = [];
+    let manualStep = false;
+    const duration = quiet() ? 3300 : 2650, decision = quiet() ? 0 : 850;
+    const animate = (a) => { if (a) {
+        a.playbackRate = rate;
+        running.push(a);
+    } };
+    const final = rows[rows.length - 1].best;
+    function drawTeam(t, moving = false) {
+        const line = $('ranks');
+        const old = new Map();
+        line.querySelectorAll('.rank').forEach(el => old.set(Number(el.dataset.id), el.querySelector('.seal').getBoundingClientRect()));
+        line.innerHTML = t.map(p => `<div class="rank" data-id="${p.id}">${tokens([p])}<b>${nameOf(p)}</b>${gene(p.gene)}</div>`).join('') || '<span class="vacant">Пока никто не выбран</span>';
+        $('totals').innerHTML = `<span>${icon('bag')} Вес <b>${mass(t)} / ${limit}</b></span><span>${icon('blade')} Сила <b>${strength(t)}</b></span>`;
+        if (!moving || quiet())
+            return;
+        const seat = (p) => $('bench' + enemy.indexOf(p)).querySelector('.seal').getBoundingClientRect();
+        for (const [id, r] of old) {
+            const p = enemy.find(q => q.id === id);
+            if (!t.includes(p))
+                animate(flyPortrait(p, r, seat(p), host, 0, 350));
+        }
+        t.forEach((p, j) => {
+            const el = line.children[j];
+            const to = el.querySelector('.seal').getBoundingClientRect();
+            const from = old.get(p.id) || seat(p);
+            if (old.has(p.id) && Math.abs(to.x - from.x) < 2)
+                return;
+            const delay = j * 85;
+            animate(flyPortrait(p, from, to, host, delay));
+            animate(el.animate([{ opacity: 0, transform: 'scale(.82)' }, { opacity: 1, transform: 'scale(1.08)' }, { opacity: 1, transform: 'none' }], { duration: 270, delay: delay + 470, fill: 'backwards' }));
+        });
+    }
+    function showStep() {
+        running.forEach(a => a.cancel());
+        running = [];
+        host.querySelectorAll('.flight').forEach(el => el.remove());
+        const summary = index === rows.length;
+        const r = rows[Math.min(index, rows.length - 1)], p = r.candidate;
+        prev.disabled = index === 0;
+        next.disabled = summary;
+        $('lineLabel').textContent = summary ? 'На арену выходят' : 'Лучший состав сейчас';
+        enemy.forEach((q, i) => $('bench' + i).className = 'reserveToken ' + (i === index ? 'examining' : i > index ? 'pending' : (summary ? final : r.prior).includes(q) ? 'enlisted' : 'passed'));
+        if (summary) {
+            const initial = limit === 9 ? bellman(enemy, 10).team : guess();
+            const correct = initial.length === final.length && final.every(q => initial.includes(q));
+            $('comparison').innerHTML = `<label>Расчёт завершён</label><h2>${limit === 9 ? 'Новый состав' : !initial.length ? 'Выбор Беллмана' : correct ? 'Прогноз совпал' : 'Состав отличается'}</h2>
+      <p>${formationNames(final)} дают ${strength(final)} силы при весе ${mass(final)}. ${limit === 9 ? 'После диверсии изменились и стихии врага.' : 'Теперь вступают в силу преимущества стихий.'}</p>`;
+            drawTeam(final);
+            return;
+        }
+        drawTeam(r.prior);
+        const detail = r.withValue === null ? 'Не помещается' : p.power + ' + ' + strength(r.rest) + ' = ' + r.withValue;
+        $('comparison').innerHTML = `<label>Шаг ${index + 1} из ${rows.length} · Метод Беллмана</label><h2>${nameOf(p)} · вес ${p.w}</h2>
+    <div class="branch"><div><small>Без этой карты</small><span>${formationNames(r.prior)}</span></div><b>${r.withoutValue}</b></div>
+    <div class="branch"><div><small>С картой · остаток веса ${r.remaining}</small><span>${formationNames([p, ...r.rest])}</span></div><b>${detail}</b></div>
+    <p id="verdict">Сравниваем два варианта…</p>`;
+    }
+    function settle() {
+        settled = true;
+        if (index === rows.length)
+            return;
+        const r = rows[index];
+        $('comparison').querySelectorAll('.branch')[r.take ? 1 : 0].classList.add('winner');
+        $('verdict').textContent = r.take ? 'Берём в отряд · сила +' + (r.row[limit].value - r.withoutValue) : 'Пропускаем · прежний состав сильнее на ' + (r.withoutValue - r.withValue);
+        enemy.forEach((p, i) => { if (i <= index)
+            $('bench' + i).className = 'reserveToken ' + (r.best.includes(p) ? 'enlisted' : 'passed'); });
+        drawTeam(r.best, true);
+    }
+    function step(i, manual = false) {
+        index = i;
+        elapsed = manual ? decision : 0;
+        settled = false;
+        manualStep = manual;
+        showStep();
+        if (manual || quiet())
+            settle();
+        if (manual) {
+            paused = true;
+            stop.textContent = '▶ Продолжить';
+        }
+        $('draftTime').style.width = ((index + elapsed / duration) / (rows.length + 1) * 100) + '%';
+    }
+    function deploy() {
+        controlDraft = () => { };
+        const positions = final.map(p => (host.querySelector('.rank[data-id="' + p.id + '"] .seal') || $('bench' + enemy.indexOf(p)).querySelector('.seal')).getBoundingClientRect());
+        cancelAnimationFrame(sceneFrame);
+        db.deployed = true;
+        save();
+        $('game').innerHTML = battle();
+        window.scrollTo(0, 0);
+        playScene(quiet() ? 0 : 620);
+        if (training())
+            guide();
+        if (!quiet())
+            final.forEach((p, j) => {
+                const tag = $('actor1-' + j);
+                flyPortrait(p, positions[j], tag.querySelector('.animal').getBoundingClientRect(), $('game'), j * 100, 470);
+            });
+    }
+    controlDraft = action => {
+        if (action === 'deploy')
+            return deploy();
+        if (action === 'stop') {
+            manualStep = false;
+            paused = !paused;
+            stop.textContent = paused ? '▶ Продолжить' : 'Ⅱ Пауза';
+        }
+        if (action === 'rate') {
+            rate = rate === 1 ? 2 : 1;
+            speedButton.textContent = '×' + rate;
+        }
+        if (action === 'prevDraft' && index > 0)
+            step(index - 1, true);
+        if (action === 'nextDraft' && index < rows.length)
+            step(index + 1, true);
+    };
+    function frame(ms) {
+        if (!host.isConnected)
+            return;
+        const dt = Math.max(0, Math.min(120, ms - previous));
+        previous = ms;
+        const hold = paused || modal.open || document.hidden;
+        const freeze = modal.open || document.hidden || (paused && !manualStep);
+        for (const a of host.getAnimations({ subtree: true })) {
+            if (a.playbackRate !== rate)
+                a.updatePlaybackRate(rate);
+            if (freeze && a.playState === 'running')
+                a.pause();
+            if (!freeze && a.playState === 'paused')
+                a.play();
+        }
+        if (!hold) {
+            elapsed += dt * rate;
+            if (!settled && elapsed >= decision)
+                settle();
+            if (elapsed >= duration) {
+                if (index === rows.length)
+                    return deploy();
+                step(index + 1);
+            }
+            $('draftTime').style.width = ((index + elapsed / duration) / (rows.length + 1) * 100) + '%';
+        }
+        sceneFrame = requestAnimationFrame(frame);
+    }
+    step(0);
+    sceneFrame = requestAnimationFrame(frame);
+}
+const $ = (id) => document.getElementById(id);
+const modal = $('modal');
+const key = 'amberPass-v1';
+const fmt = (n) => String(Number((n / 100).toFixed(2))).replace('.', ',');
+const signed = (n) => (n > 0 ? '+' : '') + n;
+const btn = (k, label, cl = '', disabled = false) => `<button data-k="${k}" class="${cl}" ${disabled ? 'disabled' : ''}>${label}</button>`;
+function fresh() {
+    return { pool: founders(), chosen: [], guess: [], births: [], phase: 'prep', deployed: false, limit: 10, seen: false };
+}
+let db = fresh(), notice;
+try {
+    const old = JSON.parse(localStorage.getItem(key));
+    if (old?.pool?.length)
+        db = old;
+}
+catch { }
+let pair = [], alleles = [false, false], sortBy = 'id';
+const byId = (i) => db.pool.find(p => p.id === i);
+const team = () => db.chosen.map(byId);
+const guess = () => enemy.filter(p => db.guess.includes(p.id));
+const nameOf = (p) => species[p.kind];
+function save() { if (training())
+    return; try {
+    localStorage.setItem(key, JSON.stringify(db));
+}
+catch {
+    toast('Браузер не сохранил прогресс');
+} }
+function toast(s) { $('toast').innerText = s; clearTimeout(notice); notice = window.setTimeout(() => $('toast').innerText = '', 3200); }
+function pop(html) {
+    hideTip();
+    $('modal').innerHTML = btn('close', icon('cross'), 'close') + html;
+    if (!modal.open)
+        modal.showModal();
+    modal.scrollTop = 0;
+}
+const stats = (p) => `<div class="stats"><span title="Вес · расход снабжения">${icon('bag')}${p.w}</span><b title="Базовая сила">${icon('blade')}${p.power}</b></div>`;
+function card(p, mode) {
+    const picked = mode === 'foe' ? db.guess : mode === 'pick' ? db.chosen : pair;
+    const idx = picked.indexOf(p.id), on = idx >= 0;
+    const over = !on && mode !== 'breed' && mass(mode === 'foe' ? guess() : team()) + p.w > LIMIT;
+    const dead = mode === 'breed' && !p.uses;
+    const tag = on ? (mode === 'breed' ? ['А', 'Б'][idx] : icon('check')) : over ? '×' : mode === 'foe' ? '?' : icon('plus');
+    return btn(mode + ':' + p.id, `<span class="inlay"></span><span class="mark">${tag}</span><div class="portrait">${portrait(p)}</div>${stats(p)}<strong>${nameOf(p)}</strong>
+ ${gene(p.gene)}
+ ${mode === 'foe' ? '<small>КПД ' + (p.power / p.w).toFixed(1) + '</small>' : `<small>Скрыт ${gene(p.hidden, true)} · ${mode === 'breed' ? 'попыток ' + p.uses : 'КПД ' + (p.power / p.w).toFixed(1)}</small>`}`, 'card ' + (on ? 'selected ' : '') + (over ? 'dim ' : '') + mode, dead).replace('class="card', 'aria-label="' + nameOf(p) + ', ' + elements[p.gene] + ', вес ' + p.w + ', сила ' + p.power + '" data-kind="' + p.kind + '" style="--tone:' + colors[p.gene] + '" aria-pressed="' + on + '" class="card');
+}
+let focusGene = 0;
+function ring() {
+    return `<div class="elementWheel">
+ <div class="cycle" role="group" aria-label="Стихии по часовой стрелке. Огонь бьёт кислоту, кислота — камень, камень — воду, вода — огонь">
+ <svg viewBox="0 0 160 160" aria-hidden="true">${colors.map((c, i) => `<g transform="rotate(${i * 90} 80 80)" fill="${c}"><path d="M101 22Q129 32 137 57" fill="none" stroke="${c}" stroke-width="3"/><path d="M129 52l9 8 3-13Z"/></g>`).join('')}</svg>
+ ${elements.map((e, i) => `<button type="button" class="el${i}" data-element="${i}" style="--tint:${colors[i]}" aria-label="${e}" aria-pressed="${i === focusGene}">${gene(i, true)}<span>${e}</span></button>`).join('')}
+ ${icon('blade')}</div>
+ <div class="matchup">${matchup(focusGene)}</div></div>`;
+}
+function matchup(g) {
+    const strong = (g + 1) % 4, weak = (g + 3) % 4;
+    return '<label>Круг стихий</label><b>' + gene(g) + '</b><span>Бьёт ' + gene(strong, true) + ['огонь', 'кислоту', 'камень', 'воду'][strong] + ' <i>+5%</i></span><span>Слабее ' + gene(weak, true) + ['огня', 'кислоты', 'камня', 'воды'][weak] + ' <i>−5%</i></span>';
+}
+function changeElement(e) {
+    const button = e.target.closest('[data-element]');
+    if (!button)
+        return;
+    const root = button.closest('.elementWheel');
+    const g = Number(button.dataset.element);
+    focusGene = g;
+    root.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+    root.querySelector('.matchup').innerHTML = matchup(g);
+}
+for (const type of ['pointerover', 'focusin', 'click'])
+    document.addEventListener(type, changeElement);
+function navbar() {
+    const prep = db.phase === 'prep';
+    $('head').innerHTML = `<div class="wrap"><div class="brand">${icon('bell')}Последний звон</div><nav>
+ ${prep && !training() ? btn('learn', icon('book') + 'Обучение', 'learn') : ''}
+ ${prep ? btn('lab', icon('dna') + 'Ковен') : ''}
+ ${btn('help', icon('book') + 'Правила')}${btn('reset', icon('reset') + 'Заново')}</nav></div>`;
+}
+const meter = (n, cap) => `<div class="meter" aria-label="Снабжение ${n} из ${cap}">${Array.from({ length: cap }, (_, i) => '<i class="' + (i < n ? 'full' : '') + '"></i>').join('')}</div>`;
+function prep() {
+    const list = [...db.pool].sort((a, b) => sortBy === 'ratio' ? b.power / b.w - a.power / a.w : sortBy === 'power' ? b.power - a.power : sortBy === 'weight' ? a.w - b.w : a.id - b.id);
+    const m = mass(team());
+    return `<section class="banner">${scene()}<div><label>Глава I　 ◆　 Оборона моста</label><h1>Янтарный перевал</h1>
+ <p>Предугадай выбор врага и собери отряд для защиты моста.</p></div><aside class="key">${ring()}</aside></section>
+ <div class="heading"><h2>${icon("eye")} Резерв врага</h2><span>Отметь прогноз. Враг выбирает максимум силы без учёта стихий.</span>
+ <span class="forecastTokens">${tokens(guess())}</span>${db.guess.length ? btn('clear:0', 'Снять прогноз', 'clear') : ''}<b>${icon('bag')}${mass(guess())}/10　${icon('blade')}${strength(guess())}</b></div>
+ <div class="cards">${enemy.map(p => card(p, 'foe')).join('')}</div>
+
+ <aside class="squadHint">${icon('grid')}<b>КПД = сила / вес</b><span>Начни с бойца с высоким КПД. Сравни лучшие составы с ним и без него при весе до 10.</span></aside>
+ <div class="heading"><h2>${icon("shield")} Твой отряд</h2><span>Учитывай стихии противника.</span>${team().length ? btn("clear:1", "Снять выбор", "clear") : ""}
+ <select id="sort" aria-label="Сортировка">${['По порядку', 'По силе', 'По весу', 'По КПД'].map((s, i) => '<option value="' + ['id', 'power', 'weight', 'ratio'][i] + '" ' + (['id', 'power', 'weight', 'ratio'][i] === sortBy ? 'selected' : '') + '>' + s + '</option>').join('')}</select>
+ ${btn('lab', icon('dna') + 'Ковен · ' + (2 - db.births.length) + '/2', 'teal')}</div>
+ <div class="cards own" style="--n:${list.length}">${list.map(p => card(p, 'pick')).join('')}</div>
+ <div class="dock"><div><small>Снабжение</small><b>${icon('bag')} ${m} / 10</b></div>${meter(m, 10)}
+ <div><small>Базовая сила</small><b>${icon('blade')} ${strength(team())}</b></div>
+ <p>${!db.births.length ? 'Выведи потомка в ковене.' : team().map(nameOf).join(' + ') || 'Добавь бойцов из нижнего ряда.'}</p>
+ ${btn('fight', 'Начать бой ' + icon('arrow'), 'primary', !team().length)}</div>`;
+}
+function lab() {
+    const [a, b] = pair.map(byId), slot = db.births.length;
+    const relatedPair = a && b && related(a, b);
+    const kid = a && b && slot < 2 ? childOf(a, b, slot, alleles[0], alleles[1], 0, false) : null;
+    const source = (p, i) => `<div class="source"><label>${i ? 'Б · Скрытый ген потомка' : 'А · Активный ген потомка'}</label>${p ? `<h3>${nameOf(p)} · k ${p.k}</h3>
+ ${btn('gene:' + i + ':0', gene(p.gene), !alleles[i] ? 'on' : '')}${btn('gene:' + i + ':1', '◇ ' + gene(p.hidden), alleles[i] ? 'on' : '')}
+ <small>HP ${p.hp} · атака ${p.atk} · поколение ${p.gen + 1}</small>` : '<p>Выбери родителя</p>'}</div>`;
+    pop(`<label>Селекция · ${2 - slot} из 2 попыток</label><h2>Ковен</h2>
+ <p>Выбери двух родителей и по одной копии гена от каждого. Первый задаёт стихию бойца, второй — скрытый ген для следующего поколения. Родители остаются, у каждого два скрещивания.</p>
+ ${ring()}
+ ${slot < 2 ? `<div class="cards own" style="--n:${db.pool.length}">${db.pool.map(p => card(p, 'breed')).join('')}</div>
+ <div class="sources">${source(a, 0)}${source(b, 1)}<div class="source result"><label>Потомок · прогноз</label>
+ ${kid ? `<h3>${nameOf(kid)} · ${gene(kid.gene)} ◇ ${gene(kid.hidden, true)}</h3>
+ ${stats(kid)}<small>k ${kid.k} · вес ${[...new Set([weight(kid.power - 1, kid.k), weight(kid.power + 1, relatedPair ? Math.max(.85, kid.k - .15) : kid.k)])].join("–")} · сила ${kid.power - 1}–${kid.power + 1}</small>` : '<p>Здесь появится прогноз</p>'}</div></div>
+ <p class="risk">${relatedPair ? 'Близкое родство. С вероятностью 50% метаболизм снизится на 0,15 и вес может вырасти.' : 'Родства нет. Мутация HP равновероятно даёт −1, 0 или +1. Стихии сохраняются.'}</p>
+ <div class="buttons">${btn('swap', 'Поменять А и Б', '', !b)}${btn('birth', 'Вывести потомка', 'primary', !kid)}</div>` : '<p>Обе попытки использованы. Выбери состав для боя.</p>'}
+ ${db.births.map(s => '<p class="log">' + s + '</p>').join('')}
+ <details><summary>Как подобрать пару для этого уровня</summary><p>Сначала реши, оставишь ли мост. Для выбранного лимита найди сильнейшую комбинацию врага и посмотри, какая стихия её побеждает. Подбери одного бойца с этой стихией и выведи ему напарника на остаток веса. Например, к бойцу весом 6 подходит потомок весом до 4. Скрытый ген родителя А можно сделать активным.</p></details>
+ <details><summary>Как считаются сила и вес</summary><p>HP и атака — средние родителей с округлением вверх. Сила = HP + 2 × атака. Метаболизм k усредняется до сотых, диапазон 0,85–1,25. Вес = сила / (10 × k) с округлением до целого, минимум 1. Более высокий k помогает уместить бойца в отряд. КПД = сила / вес.</p></details>
+ ${btn('close', 'К отряду →', 'wide')}`);
+}
+function birth() {
+    if (pair.length !== 2 || db.births.length >= 2)
+        return;
+    const [a, b] = pair.map(byId), mutation = Math.floor(Math.random() * 3) - 1, defect = related(a, b) && Math.random() < .5;
+    const kid = childOf(a, b, db.births.length, alleles[0], alleles[1], mutation, defect);
+    a.uses--;
+    b.uses--;
+    db.pool.push(kid);
+    db.births.push(nameOf(a) + ' × ' + nameOf(b) + ' → <b>' + nameOf(kid) + '</b> ' + gene(kid.gene) + ' ◇ ' + gene(kid.hidden, true) + ' · вес ' + kid.w + ' · сила ' + kid.power + ' · мутация HP ' + signed(mutation) + (defect ? ' · дефект метаболизма' : ''));
+    pair = [];
+    alleles = [false, false];
+    render();
+    lab();
+    modal.querySelectorAll('.log').item(db.births.length - 1)?.scrollIntoView({ block: 'nearest' });
+}
+function help() {
+    pop(`<label>Полевое руководство</label><h2>Как удержать перевал</h2>
+ <h3>1 · Предскажи состав врага</h3><p>У обеих армий 10 единиц снабжения. Мешок — вес, меч — базовая сила. Враг берёт каждую карту максимум один раз. Он максимизирует базовую силу без учёта стихий. Верхний ряд — твой необязательный прогноз. После старта Беллман покажет выбор по шагам. Для каждого бойца сравни силу без него с суммой его силы и лучшего состава на оставшийся вес.</p>
+ <h3>2 · Выведи контротряд</h3>${ring()}<p>Стрелка идёт от сильной стихии к слабой. За каждого противника со слабой стихией боец получает +5% силы, с сильной — теряет 5%. Предел ±40%. Эффект работает для обеих сторон. Один огненный боец против двух кислотных получает +10%, а каждый кислотный теряет 5%.</p>
+ <p>Основателям не хватает силы. В ковене выбери родителей, проверь вес потомка и реши, какой ген проявится сразу. Доступно два рождения. Родственная пара рискует потерять эффективность.</p>
+ <h3>3 · Реши судьбу моста</h3><p>Отправь бойцов из нижнего ряда. После первой стычки можно оставить мост или разрушить его. Во втором случае лимит врага падает до 9 и Беллман заново выбирает всю армию. Меньшая базовая сила может обернуться более опасной стихией.</p>
+ <p>Оценка подбора сравнивает разность сил с лучшей возможной из твоей популяции при том же мосте. S — максимум, A — отставание не больше 10% базовой силы врага, B — больше. Даже S не гарантирует победу, если популяция слаба.</p>
+ <p>Первая стычка раскрывает состав без потерь. Финал решает сумма сил с учётом стихий. При равенстве ты удерживаешь мост. После боя можно изучить оба решения и попробовать другой состав.</p>${btn('close', 'Понятно', 'primary')}`);
+}
+function battle() {
+    const us = team(), them = bellman(enemy, db.limit).team, done = db.phase === 'end', pause = db.phase === 'pause';
+    return `${battlefield(us, them)}
+ ${pause ? `<section class="choice"><h2>Разрушить мост?</h2><p>После разведки потерь нет. Если разрушить мост, снабжение врага упадёт с 10 до 9. Беллман заново выберет бойцов из всего резерва. Изменятся и стихийные бонусы.</p>${ring()}
+ <div class="buttons">${btn('resolve:10', 'Сохранить мост · 10', 'teal')}${btn('resolve:9', 'Разрушить мост · 9', 'primary')}</div>
+ <div class="reserves">${enemy.map(p => '<span>' + gene(p.gene, true) + nameOf(p) + icon('bag') + p.w + icon('blade') + p.power + '</span>').join('')}</div></section>` : done ? analysisPanel(us, them) : `<div class="choice transport"><label>${db.phase === 'scout' ? 'Разведка · без потерь' : 'Решающий бой · вклад в силу отряда'}</label><h2 id="caption">Отряды сходятся на мосту</h2><div class="track"><div id="clock"></div></div><div class="buttons">${btn('stop', 'Ⅱ Пауза')}${btn('rate', '×' + rate)}${btn('skip', 'Пропустить ' + icon('arrow'))}</div></div>`}`;
+}
+function analysisPanel(us, them) {
+    const first = bellman(enemy, 10).team, alt = bellman(enemy, db.limit === 10 ? 9 : 10).team;
+    const other = clash(us, alt), ref = reference(db.pool, them), diff = ref.margin - (force(us, them) - force(them, us));
+    const rank = diff === 0 ? 'S' : diff <= strength(them) * 10 ? 'A' : 'B';
+    const correct = first.length === guess().length && first.every(p => db.guess.includes(p.id));
+    return `<section class="review"><div class="heading"><h2>Разбор боя</h2><span>Подбор состава · ${rank}　${diff ? "Отставание по запасу силы " + fmt(diff) : "Лучший в этой популяции"}</span></div>
+ <div class="three"><article><label>Прогноз · ${!db.guess.length ? 'не задан' : correct ? 'точно' : 'расхождение'}</label>
+ <h3>${first.map(nameOf).join(' + ')} · ${strength(first)}</h3>
+ <p>При лимите 10 Волк и Орёл дают 109. Пропустив сильнейшего, враг набирает 113.</p>
+ ${guess().length ? 'Твой прогноз · ' + guess().map(nameOf).join(' + ') + ' (' + strength(guess()) + ')' : ''}</article>
+ <article><label>${db.limit === 9 ? 'Без диверсии' : 'При диверсии'}</label><h3>${alt.map(nameOf).join(' + ')} · ${strength(alt)}</h3><p>${fmt(other.ours)} против ${fmt(other.theirs)} · ${other.win ? 'победа' : 'поражение'}</p>При весе 9 Волк и Змея дают 104. Вода меняет выгодную стихию с огня на камень.</article>
+ <article><label>Лучший запас силы · лимит врага ${db.limit}</label><h3>${ref.best.map(nameOf).join(' + ')}</h3>
+ <p>${fmt(force(ref.best, them))} против ${fmt(force(them, ref.best))} · запас ${fmt(ref.margin)}</p>
+ ${ref.wins ? 'Победных составов из текущей популяции · ' + ref.wins + ' из ' + ref.total : 'Эта популяция не побеждает при выбранном лимите. Измени решение у моста или выведи другого бойца.'}</article></div>
+ <div class="buttons">${btn('reset', 'Новая попытка')}${btn('retry', 'Изменить состав →', 'primary')}</div></section>`;
+}
+// Заставка открывается только при загрузке страницы. До выбора игрока
+// не запускаем анимацию и не перезаписываем сохранение.
+function welcome() {
+    const resume = db.phase !== 'prep' || db.births.length || db.chosen.length || db.guess.length;
+    document.body.classList.add('welcome');
+    $('game').innerHTML = `<section class="prologue" aria-labelledby="welcomeTitle">
+ <div class="sigil">${icon('bell')}</div>
+ <h1 id="welcomeTitle">Последний звон</h1>
+ <div class="mission">Янтарный перевал</div>
+ <div class="brief">
+ <p>${icon('eye')}<span><b>Изучи резерв врага.</b> Ты видишь всех кандидатов. Отметь тех, кто, по твоему прогнозу, выйдет в бой. Обе стороны могут взять сколько угодно бойцов при общем весе до <b>${LIMIT}</b>.</span></p>
+ <p>${icon('grid')}<span><b>Предугадай выбор Беллмана.</b> Враг ищет максимум базовой силы без учёта генов и стихий. Для каждого лимита веса он решает, взять бойца или пропустить. Например, Волк весит 6 и даёт 65 силы. Враг сравнит <b>65 + лучший результат на вес 4</b> с лучшим результатом без Волка на вес 10. Для следующего шага он сохранит большее значение.</span></p>
+ <p>${icon('blade')}<span><b>Подбери стихии против его отряда.</b> Огонь → Кислота → Камень → Вода → Огонь. Каждый боец получает <b>+5%</b> силы за каждого врага, чью стихию он бьёт, и <b>−5%</b> за каждого, кому уступает. Против двух кислотных бойцов огненный получит +10%.</span></p>
+ <p>${icon('dna')}<span><b>Не хватает силы?</b> В Ковене скрести двух бойцов. Выбери у первого родителя ген нужной стихии, а у второго — запасной ген. Добавь потомка в отряд. Для победы хватит равенства сил после всех бонусов.</span></p>
+ </div>
+ <div class="startActions">${btn('enter', (resume ? 'Продолжить' : 'К отряду') + icon('arrow'), 'primary')}${btn('learn', icon('book') + 'Пошаговое обучение', 'learn')}</div>
+ </section>`;
 }
 function render() {
-    closePop();
-    id('hint').hidden = true;
-    const locked = view === 'road' || db.intro;
-    id('tabs').innerHTML = locked
-        ? ''
-        : [
-            ['home', 'Карта'],
-            ['population', 'Популяция'],
-            ['coven', 'Ковен'],
-            ['history', 'Хроника'],
-        ]
-            .map(([k, n]) => btn(k, n, view === k || (view === 'prepare' && k === 'home') ? 'on' : '', k === 'coven' && (!!db.ended || !db.round)))
-            .join('');
-    id('fund').innerHTML =
-        `<span class="resolve" data-tip="Стойкость ковена">${icon('soul')} ${db.resolve} / 3</span><span class="essence" data-tip="Эссенция крови · 1 за скрещивание. За первые три района +4, +5, +6">${icon('drop')} ${db.essence}</span>`;
-    id('help').hidden = view === 'road';
-    id('reset').hidden = view === 'road' || db.intro;
-    id('app').innerHTML = db.intro
-        ? opening()
-        : { home, prepare, population, coven, road, report, history: historyView, journal }[view]();
+    document.body.classList.remove('welcome');
+    hideTip();
+    cancelAnimationFrame(sceneFrame);
+    const gathering = !db.deployed && (db.phase === 'scout' || db.phase === 'reform');
+    navbar();
+    $('game').innerHTML = db.phase === 'prep' ? prep() : gathering ? formationScreen() : battle();
     save();
+    if (gathering)
+        return startFormation();
+    if ($('sort'))
+        $('sort').onchange = () => { sortBy = $('sort').value; render(); };
+    if (db.phase !== 'prep')
+        playScene();
 }
-function nav(k) {
-    if (db.trip && k !== 'road')
+function advance() {
+    if (db.phase === 'scout')
+        db.phase = 'pause';
+    else if (['reform', 'final'].includes(db.phase))
+        db.phase = 'end';
+    else
         return;
-    if (k !== 'report')
-        db.report = false;
-    if (k === 'coven' && (db.ended || !db.round))
-        k = 'home';
-    view = k;
-    parents = [];
-    scheme = stage = 0;
-    filterRole = replaceSlot = -1;
     render();
-    window.scrollTo(0, 0);
+    if (training())
+        guide();
 }
-document.addEventListener('click', (ev) => {
-    const target = ev.target;
-    const b = target.closest('button') ||
-        target.closest('.stockCard')?.querySelector('.pickCard');
-    if (!b || b.disabled)
+function reset() { db = fresh(); pair = []; alleles = [false, false]; sortBy = 'id'; modal.close(); render(); }
+function gameClick(e) {
+    hideTip();
+    const button = e.target.closest('button[data-k]');
+    if (!button || button.disabled)
         return;
-    if (b.closest('.transport'))
-        return transport(b.dataset.do);
-    if (busy)
+    e.preventDefault();
+    const [k, arg, arg2] = button.dataset.k.split(':'), i = Number(arg), j = Number(arg2);
+    if (k === 'enter') {
+        window.scrollTo(0, 0);
+        return render();
+    }
+    if (k === 'close')
+        return modal.close();
+    if (k === 'reset')
+        return pop('<h2>Начать заново?</h2><p>Потомки и состав этой попытки будут сброшены.</p>' + btn('close', 'Отмена') + btn('confirm', 'Начать заново', 'primary'));
+    if (k === 'confirm')
+        return reset();
+    if (k === 'help')
+        return help();
+    if ($('muster') && ['deploy', 'prevDraft', 'nextDraft', 'rate', 'stop'].includes(k))
+        return controlDraft(k);
+    if (k === 'stop') {
+        stopped = !stopped;
+        button.innerText = stopped ? '▶ Продолжить' : 'Ⅱ Пауза';
         return;
-    const [k, arg] = (b.dataset.do || b.id).split(':'), i = +arg;
-    if (view === 'road' && session.policy)
+    }
+    if (k === 'rate') {
+        rate = rate === 1 ? 2 : 1;
+        button.innerText = '×' + rate;
         return;
-    switch (k) {
-        case 'oath':
-            db.intro = false;
-            return nav('home');
-        case 'reset':
-            if (!confirm('Начать новую кампанию? Текущая популяция, бои и журнал будут сброшены.'))
-                return;
-            freshDB();
-            return nav('home');
-        case 'help':
-            return popup(lessonText());
-        case 'scout':
-            return scout(i);
-        case 'prepare':
-        case 'population':
-        case 'home':
-        case 'history':
-        case 'journal':
-        case 'coven':
-            return nav(k);
-        case 'continue':
-            return nav(db.ended || (session?.type === 'Победа' && db.round % 3 === 0) ? 'home' : 'prepare');
-        case 'parent': {
-            const p = findPet(i);
-            if (!p || !db.essence || !p.breeds)
-                return;
-            if (parents.includes(i))
-                parents = [];
-            else if (!parents.length || compatible(p, findPet(parents[0])))
-                parents.push(i);
-            if (parents.length === 2) {
-                stage = 1;
-                window.scrollTo(0, 0);
-            }
-            break;
+    }
+    if (k === 'clear') {
+        if (i)
+            db.chosen = [];
+        else
+            db.guess = [];
+        return render();
+    }
+    if (k === 'skip')
+        return advance();
+    if (k === 'resolve' && db.phase === 'pause') {
+        window.scrollTo(0, 0);
+        db.limit = i;
+        db.deployed = false;
+        db.phase = i === 9 ? 'reform' : 'final';
+        return render();
+    }
+    if (k === 'retry' && db.phase === 'end') {
+        db.phase = 'prep';
+        db.limit = 10;
+        render();
+        window.scrollTo(0, 0);
+        return;
+    }
+    if (db.phase !== 'prep')
+        return;
+    if (k === 'lab')
+        return lab();
+    if (k === 'breed') {
+        if (pair.includes(i)) {
+            pair = pair.filter(x => x !== i);
+            alleles = [false, false];
         }
-        case 'stage':
-            if (i > stage)
-                return;
-            stage = i;
-            if (!stage) {
-                parents = [];
-                filterRole = -1;
-                scheme = 0;
-            }
-            window.scrollTo(0, 0);
-            break;
-        case 'scheme':
-            scheme = i;
-            break;
-        case 'risks':
-            stage = 2;
-            window.scrollTo(0, 0);
-            break;
-        case 'breed':
-            return breed();
-        case 'filter':
-            filterRole = i;
-            break;
-        case 'replace':
-            replaceSlot = +b.dataset.do.split(':')[2];
-            return selectMember(i);
-        case 'hero':
-            return selectMember(i);
-        case 'dismiss':
-            dismiss(i);
-            return;
-        case 'codex':
-            return combatCodex();
-        case 'trait':
-            return chooseTrait(i, Number(b.dataset.do.split(':')[2]));
-        case 'inspect':
-            return inspectPet(i);
-        case 'plan':
-            return startTrip();
-        case 'cancel':
-            return cancelReady();
-        case 'launch':
-            return launchBattle();
-        case 'review':
-            session = db.history[i];
-            return nav('report');
-        case 'probeGene':
-            return probeGene();
-        case 'simulate':
-            return simulate();
-        default:
-            return;
+        else {
+            if (pair.length === 2)
+                pair.pop();
+            alleles[pair.length] = false;
+            pair.push(i);
+        }
+        lab();
+        selectFeedback('breed:' + i);
+        return;
+    }
+    if (k === 'gene') {
+        alleles[i] = !!j;
+        return lab();
+    }
+    if (k === 'swap') {
+        pair.reverse();
+        alleles.reverse();
+        return lab();
+    }
+    if (k === 'birth')
+        return birth();
+    const source = k === 'foe' ? button.querySelector('.animal').getBoundingClientRect() : null;
+    if (k === 'pick' || k === 'foe') {
+        const group = k === 'pick' ? db.chosen : db.guess, idx = group.indexOf(i);
+        if (idx >= 0)
+            group.splice(idx, 1);
+        else if (mass(k === 'pick' ? team() : guess()) + (k === 'pick' ? byId(i) : enemy.find(p => p.id === i)).w <= LIMIT)
+            group.push(i);
+        else
+            return toast('Превышен лимит снабжения. Сними одну из выбранных карт.');
+    }
+    if (k === 'fight' && team().length) {
+        window.scrollTo(0, 0);
+        db.deployed = false;
+        db.phase = 'scout';
     }
     render();
-});
-restore();
-render();
+    if (source)
+        predictFlight(i, source);
+    if (k === 'pick' || k === 'foe')
+        selectFeedback(k + ':' + i);
+}
+document.addEventListener('click', tutorialClick);
+welcome();

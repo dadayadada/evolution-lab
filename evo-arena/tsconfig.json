@@ -1,40 +1,26 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "rootDir": "src",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "moduleDetection": "legacy",
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "types": [],
-    "noEmit": true,
     "strict": false,
+    "noEmit": true,
     "noEmitOnError": true,
-    "alwaysStrict": true,
     "skipLibCheck": true,
     "newLine": "lf"
   },
   "files": [
-    "src/types.ts",
-    "src/bootstrap.ts",
-    "src/data/species.ts",
-    "src/art/creatures.ts",
-    "src/data/balance.ts",
-    "src/state/session.ts",
-    "src/game/bellman.ts",
-    "src/game/strategy.ts",
-    "src/game/dungeon.ts",
-    "src/ui/animate.ts",
-    "src/ui/icons.ts",
-    "src/ui/combat.ts",
-    "src/game/genetics.ts",
-    "src/game/rewards.ts",
-    "src/ui/route.ts",
-    "src/ui/study.ts",
-    "src/game/expedition.ts",
-    "src/art/fortress.ts",
-    "src/state/storage.ts",
-    "src/game/fitness.ts",
-    "src/ui/offspring.ts",
-    "src/ui/coven.ts",
-    "src/ui/tutorial.ts",
-    "src/main.ts"
+    "src/pass/model.ts",
+    "src/pass/art.ts",
+    "src/pass/effects.ts",
+    "src/pass/arena.ts",
+    "src/pass/lesson.ts",
+    "src/pass/formation.ts",
+    "src/pass/main.ts"
   ]
 }
