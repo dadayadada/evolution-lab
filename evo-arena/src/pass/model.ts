@@ -1,19 +1,33 @@
 // Стихия i имеет преимущество против (i + 1) mod 4.
-const elements=['Огонь','Кислота','Камень','Вода'];
-const species=['Волк','Медведь','Лиса','Орёл','Змея','Паук','Рысь','Филин'];
+const elements=['Огонь','Природа','Земля','Вода'];
+const species=['Искра','Гранит','Вьюн','Бриз','Уголёк','Роса'];
 const colors=['#ff946b','#b6d870','#eac285','#78c5ee'];
-const LIMIT=10;
-type Beast={id:number,kind:number,gene:number,hidden:number,power:number,w:number,k:number,hp:number,atk:number,parents:number[],gen:number,uses:number};
+const limits=[10,13,16],broken=[9,11,14];
+const stages=['Янтарный перевал','Развилка','Врата великанов'];
+let maxCount=Infinity;
+let LIMIT=limits[0];
+let enemy:Beast[]=[];
+type Trait='hp'|'atk'|'k';
+type TraitLock={trait:Trait,side:number};
+const traits:Trait[]=['hp','atk','k'];
+const faults=['','Тяжёлые кости','Слабость'];
+function faultLabel(p:Beast){
+ return p.fault===1?'Тяжёлые кости +2 веса':p.fault===2?'Слабость −20% силы':'Без мутации';
+}
+function faultDetails(p:Beast){
+ if(!p.fault)return 'Без мутации · нет штрафа к весу или силе.';
+ const base=p.baseW??p.w;
+ const change=p.fault===1
+   ?`Вес ${base-2} → ${base} (+2). Сила не меняется.`
+   :`Сила ${p.hp+2*p.atk} → ${p.power} (−20% с округлением). Вес не меняется.`;
+ return `<b>${faults[p.fault]}</b> · ${change} Штраф уже учтён.${p.w>base?' Ветер добавляет ещё 1 к весу.':''}`;
+}
+type Beast={faction?:number,rank?:number,id:number,kind:number,horn:number,wing:number,fault:number,gene:number,hidden:number,power:number,w:number,k:number,hp:number,atk:number,parents:number[],gen:number,uses:number,baseW?:number,baseGene?:number,origins?:number[]};
 const weight=(p:number,k:number)=>Math.max(1,Math.round(p/(10*k)));
 function beast(id:number,kind:number,gene:number,hidden:number,hp:number,atk:number,k:number,parents:number[]=[],gen=0):Beast {
   const power=hp+2*atk;
-  return {id,kind,gene,hidden,power,w:weight(power,k),k,hp,atk,parents,gen,uses:2};
+  return {id,kind,horn:kind,wing:kind,fault:0,gene,hidden,power,w:weight(power,k),k,hp,atk,parents,gen,uses:2};
 }
-const enemy=[
-  beast(11,0,3,3,29,18,1.08), beast(12,1,1,1,32,13,1.16),
-  beast(13,2,1,1,25,15,1.1), beast(14,3,0,0,22,11,1.1),
-  beast(15,4,3,3,19,10,1.23), beast(16,5,2,2,7,3,.85)
-];
 function founders(){
   return [beast(1,0,0,1,26,15,.94),beast(2,1,2,3,25,9,.95),
     beast(3,2,1,0,19,10,.99),beast(4,3,3,2,23,14,.91),
@@ -41,52 +55,77 @@ function better(a:Cell,b:Cell){
 }
 // F(i,w) сравнивает два продолжения из предыдущей строки. Одна особь
 // может попасть в решение только один раз. Стихии враг не учитывает.
-function bellman(pool:Beast[],limit:number){
-  const grid:Cell[][]=[Array.from({length:limit+1},()=>({value:0,weight:0,ids:[],take:false}))];
-  for(const [j,p] of pool.entries()){
-    const row:Cell[]=[];
-    for(let w=0;w<=limit;w++){
-      let best={...grid[j][w],take:false};
-      if(w>=p.w){
-        const prev=grid[j][w-p.w];
-        const take={value:prev.value+p.power,weight:prev.weight+p.w,ids:[...prev.ids,j],take:true};
-        if(better(take,best))best=take;
-      }
-      row.push(best);
-    }
-    grid.push(row);
-  }
-  let w=limit;
-  const path:string[]=[],team:Beast[]=[];
-  for(let i=pool.length;i>0;i--){
-    path.push(i+'-'+w);
-    if(grid[i][w].take){team.unshift(pool[i-1]);w-=pool[i-1].w}
-  }
-  path.push('0-'+w);
-  return {grid,path,team};
+// У великанов третья координата состояния — число доступных мест.
+function bellman(pool:Beast[],limit:number,count=maxCount){
+ const cap=Math.min(pool.length,count);
+ const blank=():Cell=>({value:0,weight:0,ids:[],take:false});
+ const layers:Cell[][][]=[Array.from({length:cap+1},()=>Array.from({length:limit+1},blank))];
+ for(const [j,p] of pool.entries()){
+   const prev=layers[j];
+   layers.push(prev.map((row,c)=>row.map((skip,w)=>{
+     const best={...skip,take:false};
+     if(!c||p.w>w)return best;
+     const prior=prev[c-1][w-p.w];
+     const take={value:prior.value+p.power,weight:prior.weight+p.w,ids:[...prior.ids,j],take:true};
+     return better(take,best)?take:best;
+   })));
+ }
+ const grid=layers.map(layer=>layer[cap]);
+ const team=grid[pool.length][limit].ids.map(i=>pool[i]);
+ return {grid,team,layers,cap};
 }
 function related(a:Beast,b:Beast){
   return a.parents.includes(b.id)||b.parents.includes(a.id)||a.parents.some(id=>b.parents.includes(id));
 }
-// Контролируемый кроссовер. По одной копии из каждого родителя.
-// Геном первого определяет активную стихию, второй передаёт резервную.
-function childOf(a:Beast,b:Beast,slot:number,hiddenA:boolean,hiddenB:boolean,mutation:number,defect:boolean){
-  if(a.id===b.id||!a.uses||!b.uses||slot<0||slot>=2)throw Error('Недоступная пара');
-  const hp=Math.round((a.hp+b.hp)/2)+mutation;
-  const atk=Math.round((a.atk+b.atk)/2);
-  const k=Math.min(1.25,Math.max(.85,Math.round((a.k+b.k)*50)/100-(defect?.15:0)));
-  return beast(slot+7,slot+6,hiddenA?a.hidden:a.gene,hiddenB?b.hidden:b.gene,
-    hp,atk,Number(k.toFixed(2)),[a.id,b.id],1+Math.max(a.gen,b.gen));
-}
-// Эталон после боя: бонус игрока аддитивен, но состав влияет и на
-// силу врага. Для восьми карт проверяем все допустимые подмножества.
-function reference(pool:Beast[],foes:Beast[]){
-  let best:Beast[]=[],margin=-Infinity,total=0,wins=0;
-  for(let m=1;m<(1<<pool.length);m++){
-    const t=pool.filter((_,i)=>m&(1<<i));
-    if(mass(t)>LIMIT)continue;
-    const c=clash(t,foes);total++;if(c.win)wins++;
-    if(c.ours-c.theirs>margin){margin=c.ours-c.theirs;best=t}
+// У каждого количественного признака свой независимый выбор родителя.
+// Игрок закрепляет один признак (с кристаллом — два). Вес всегда производный.
+function childOf(a:Beast,b:Beast,id:number,genes:boolean[],locks:TraitLock[],roll:()=>number=Math.random){
+  if(a.id===b.id||!a.uses||!b.uses)throw Error('Недоступная пара');
+  const from=(trait:Trait)=>[a,b][locks.find(l=>l.trait===trait)?.side??(roll()<.5?0:1)];
+  const health=from('hp'),attack=from('atk'),metabolism=from('k');
+  const kid=beast(id,a.kind,genes[0]?a.hidden:(a.baseGene??a.gene),genes[1]?b.hidden:(b.baseGene??b.gene),
+    health.hp,attack.atk,metabolism.k,[a.id,b.id],1+Math.max(a.gen,b.gen));
+  kid.origins=[health.id,attack.id,metabolism.id];
+  kid.horn=b.horn;
+  kid.wing=metabolism.wing;
+  if(roll()<risk(a,b)) {
+    const inherited=[a.fault,b.fault].filter(Boolean);
+    kid.fault=inherited.length?inherited[Math.floor(roll()*inherited.length)]:roll()<.5?1:2;
+    if(kid.fault===1)kid.w+=2;
+    else kid.power=Math.round(kid.power*.8);
   }
-  return {best,margin,wins,total};
+  return kid;
+}
+function risk(a:Beast,b:Beast){
+  return Math.min(.8,(related(a,b)?.6:.1)+(a.fault?.25:0)+(b.fault?.25:0));
+}
+// Для разбора боя достаточно хранить лучший состав при том же весе и
+// тех же разностях числа огненных и земляных, природных и водных.
+// От этих двух разностей полностью зависят ответные бонусы врага, включая порог 40%.
+function reference(pool:Beast[],foes:Beast[],cap=LIMIT){
+  type State={t:Beast[],w:number,x:number,y:number,v:number};
+  const states=new Map<number,State>([[0,{t:[],w:0,x:0,y:0,v:0}]]);
+  for(const p of pool){
+    const value=p.power*(100+bonus(p,foes));
+    for(const s of Array.from(states.values())){
+      const w=s.w+p.w;if(w>cap||s.t.length>=maxCount)continue;
+      const x=s.x+[1,0,-1,0][p.gene],y=s.y+[0,1,0,-1][p.gene];
+      const key=(Number.isFinite(maxCount)?(s.t.length+1)*1000000:0)+w*10000+x*100+y,v=s.v+value;
+      if((states.get(key)?.v??-1)<v)states.set(key,{t:[...s.t,p],w,x,y,v});
+    }
+  }
+  let best:Beast[]=[],margin=-Infinity;
+  for(const s of states.values())if(s.w){
+    const delta=s.v-force(foes,s.t);
+    if(delta>margin){margin=delta;best=s.t}
+  }
+  return {best,margin};
+}
+
+// Эффект перевала не передаётся по наследству и не суммируется при загрузке.
+function localize(p:Beast,zone:number){
+ p.baseW??=p.w;p.baseGene??=p.gene;
+ p.w=p.baseW+Number(zone===1&&p.baseW>=6);
+ p.gene=zone===2?p.hidden:p.baseGene;
+ return p;
 }

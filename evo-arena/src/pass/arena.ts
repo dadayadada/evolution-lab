@@ -4,14 +4,14 @@ const blend=(a:number,b:number,t:number)=>a+(b-a)*t;
 function battlefield(us:Beast[],them:Beast[]){
  const done=db.phase==='end',result=clash(us,them);
  const scout=db.phase==='scout'||db.phase==='pause';
- const title=done?(result.win?'Перевал удержан':'Оборона прорвана'):db.phase==='pause'?'Судьба моста':db.phase==='reform'?'Враг меняет строй':'Бой на перевале';
- return `<div class="theatre"><div class="battleTop"><div><label>Твой отряд · вес ${mass(us)}/10</label>
+ const title=done?(result.win?(training()?'Перевал удержан':'Победа'):'Оборона прорвана'):db.phase==='pause'?'Судьба моста':db.phase==='reform'?'Враг меняет строй':db.level===2?'Охота на драконов':'Битва за перевал';
+ return `<div class="theatre"><div class="battleTop"><div><label>Твой отряд · вес ${mass(us)}/${LIMIT}</label>
  <strong id="sum0">${done?fmt(result.ours):scout?strength(us):0}</strong></div>
- <div><label>Янтарный перевал · ${done?'Итог':scout?'Разведка':'Сила с учётом стихий'}</label><h1>${title}</h1></div>
- <div><label>Враг · вес ${mass(them)}/${db.limit}</label><strong id="sum1">${done?fmt(result.theirs):scout?strength(them):0}</strong></div></div>
- <div class="arena battlefield ${db.phase}"><div id="ground" aria-hidden="true"></div>
- ${[us,them].map((group,side)=>group.map((p,j)=>`<div class="callSign side${side}" id="actor${side}-${j}">
- ${portrait(p)}<div><b>${nameOf(p)}</b><small>${gene(p.gene,true)} ${p.power}${done?' → '+fmt(p.power*(100+bonus(p,side?us:them))):' силы'}</small></div></div>`).join('')).join('')}
+ <div><label>${stageName()} · ${done?'Итог':scout?'Разведка':'Сила с учётом стихий'}</label><h1>${title}</h1></div>
+ <div><label>${factions[zoneId()].name} · вес ${mass(them)}/${db.limit}</label><strong id="sum1">${done?fmt(result.theirs):scout?strength(them):0}</strong></div></div>
+ <div class="arena battlefield ${db.phase} ${Math.max(us.length,them.length)>6?'legion':''}"><div id="ground" aria-hidden="true"></div>
+ ${[us,them].map((group,side)=>group.map((p,j)=>`<div class="callSign side${side} ${group.length>=4?'tight':''}" id="actor${side}-${j}">
+ ${portrait(p)}<div><b>${nameOf(p)}</b><small>${gene(p.gene,true)} ${p.power}${done?' → '+fmt(p.power*(100+bonus(p,side?us:them))):group.length>=4?'':' силы'}</small></div></div>`).join('')).join('')}
  </div></div>`;
 }
 let arenaObserver:ResizeObserver;
@@ -22,7 +22,7 @@ function playScene(entranceMs=0){
  field.append(sparks);
  const groups=[team(),bellman(enemy,db.limit).team];
  const scouting=db.phase==='scout',breaking=db.phase==='reform',done=db.phase==='end',waiting=db.phase==='pause';
- const frozen=done||waiting||quiet(),won=clash(groups[0],groups[1]).win;
+ const frozen=done||waiting||quiet()||db.quick,won=clash(groups[0],groups[1]).win;
  const fighters=groups.flatMap((group,side)=>group.map((p,j)=>({
     side,p,j,s:side?-1:1,tag:$('actor'+side+'-'+j),
 
@@ -30,7 +30,8 @@ function playScene(entranceMs=0){
  })));
  const blows=fighters.slice().sort((a,b)=>a.order-b.order);
  const first=breaking?2.45:1.88;
- const interval=scouting ? 0.66:.96;
+ // Сохраняем видимый момент удара, сокращаем паузу в больших отрядах.
+ const interval=Math.max(.56,(scouting ? .66:.96)*Math.min(1,8/blows.length));
  const last=first+(blows.length-1)*interval;
  const duration=last+(scouting?1.18:1.76);
  const events=blows.map((a,i)=>({
@@ -45,14 +46,23 @@ function playScene(entranceMs=0){
  // Портреты двигаются только через transform. Размеры поля читаем при изменении окна.
  function layout(){
    const width=field.clientWidth,height=field.clientHeight;
-   const rows=Math.max(...groups.map(g=>g.length));
-   const size=Math.min(116,(height-102)/rows-16,width*.115);
-   field.parentElement.style.setProperty('--diameter',size+'px');
+   // На каждой стороне от одного до трёх рядов. Неполные ряды центрируем.
+   const band=width*.43, top=76, available=height-top-14;
    return fighters.map(f=>{
      const count=groups[f.side].length;
-     const offset=f.j-(count-1)/2;
-     const x=width*(.5-f.s*(.19+offset*.055));
-     const y=height*.5+26+offset*Math.min(size+30,(height-102)/count);
+     const rows=count===1?1:count<=6?2:3;
+     const cols=Math.ceil(count/rows);
+     const row=Math.floor(f.j/cols);
+     const inRow=Math.min(cols,count-row*cols);
+     const column=f.j%cols-(inRow-1)/2;
+     const pitch=Math.min(band/cols,Math.max(145,band*.33));
+     const compact=count>=4;
+     const diameter=Math.min(116,(available/rows)-(compact?42:25),pitch-15,width*.115);
+     const size=Math.max(42,diameter);
+     f.tag.style.setProperty('--diameter',size+'px');
+     f.tag.style.setProperty('--name-width',Math.floor(pitch-5)+'px');
+     const x=width*(.5-f.s*(count<=2 ? .19:.246))-f.s*column*pitch;
+     const y=top+available/2-(compact?14:7)+(row-(rows-1)/2)*Math.min(available/rows,size+(compact?55:33));
      return {f,x,y,size,own:events.find(e=>e.a===f),incoming:events.filter(e=>e.b===f)};
    });
  }
@@ -76,13 +86,13 @@ function playScene(entranceMs=0){
        sparks.style.transform='translate('+x+'px,'+y+'px) rotate('+(-f.s*42)+'deg) scale('+(.5+age*3)+')';
      }
      const dx=target.x-x,dy=target.y-y;
-     const travel=lunge*(1-size*.82/Math.hypot(dx,dy));
+     const travel=lunge*(1-(size+target.size)*.41/Math.hypot(dx,dy));
      const px=x+dx*travel-f.s*(wind*16+recoil*22);
      const py=y+dy*travel-Math.sin(lunge*Math.PI)*34;
      const loss=(f.side===0?!won:won)?(done?1:scouting||frozen?0:leave):0;
      f.tag.style.transform='translate3d('+px+'px,'+py+'px,0) translate(-50%,-50%) rotate('+(f.s*(lunge*9-wind*8-recoil*12-loss*15))+'deg) scale('+(1+lunge*.12-recoil*.08-loss*.18)+')';
      f.tag.style.zIndex=lunge>0?'2':'1';
-     f.tag.style.opacity=String(1-loss*.54);
+     f.tag.style.opacity=String(1-loss*.30);
    }
    if(!flash)sparks.style.opacity='0';
  }
@@ -103,7 +113,7 @@ function playScene(entranceMs=0){
      }
      elapsed+=delta*.001*rate;
      clock.style.width=clamp01(elapsed/duration)*100+'%';
-     if(breaking&&!next)caption.textContent='Диверсия · новый лимит врага 9';
+     if(breaking&&!next)caption.textContent='Диверсия · новый лимит врага '+brokenLimit();
      while(next<events.length&&elapsed>=events[next].at){
        const e=events[next++],side=e.a.side;
        sums[side]+=e.points;
@@ -115,5 +125,34 @@ function playScene(entranceMs=0){
    }
    sceneFrame=requestAnimationFrame(frame);
  }
- draw(0);if(!waiting&&!done)sceneFrame=requestAnimationFrame(frame);
+ draw(0);if(!waiting&&!done&&!db.quick)sceneFrame=requestAnimationFrame(frame);
+}
+
+// Быстрый бой. Суммы начисляются одновременно, пауза и пропуск доступны.
+function rush(){
+ const field=$('ground').parentElement,scout=db.phase==='scout';
+ const duration=scout?1050:1550,clock=$('clock');
+ let elapsed=0,prev=performance.now(),impact=false;
+ field.classList.add('rush');
+ $('caption').textContent=scout?'Разведка · противник собрал отряд':db.phase==='reform'?'Мост разрушен · новый состав':'Стаи идут в атаку';
+ const result=clash(team(),bellman(enemy,db.limit).team);
+ function tick(now:number){
+   if(!field.isConnected)return;
+   if(!modal.open&&!stopped&&!document.hidden)elapsed+=Math.min(now-prev,100)*rate;
+   prev=now;
+   const t=Math.min(1,elapsed/duration);
+   clock.style.width=t*100+'%';
+   if(!quiet())field.style.setProperty('--shift',String(scout?-(1-curve(t*3))*60:Math.sin(Math.PI*curve(t*1.35))*field.clientWidth*.17)+'px');
+   if(t>.36&&!impact&&!scout){
+     impact=true;field.classList.add('collision');chime(1);
+     $('caption').textContent='Столкновение · сила с учётом стихий';
+   }
+   if(!scout){
+     const x=curve((t-.28)*2);
+     $('sum0').textContent=fmt(Math.round(result.ours*x));$('sum1').textContent=fmt(Math.round(result.theirs*x));
+   }
+   if(t>=1)return advance();
+   sceneFrame=requestAnimationFrame(tick);
+ }
+ sceneFrame=requestAnimationFrame(tick);
 }

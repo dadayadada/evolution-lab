@@ -16,11 +16,16 @@
   },
   "files": [
     "src/pass/model.ts",
+    "src/pass/encounters.ts",
     "src/pass/art.ts",
+    "src/pass/run.ts",
+    "src/pass/coven.ts",
     "src/pass/effects.ts",
     "src/pass/arena.ts",
     "src/pass/lesson.ts",
     "src/pass/formation.ts",
+    "src/pass/atlas.ts",
+    "src/pass/tree.ts",
     "src/pass/main.ts"
   ]
 }

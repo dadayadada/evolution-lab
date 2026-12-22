@@ -1,0 +1,175 @@
+/* При выборе и перемещении карт текст интерфейса не выделяется. */
+html,body,body *{-webkit-user-select:none;user-select:none}
+input,textarea,[contenteditable="true"]{-webkit-user-select:text;user-select:text}
+/* Four hand-composed views, arranged clockwise from the pass. */
+body{--lx:0%;--ly:0%;--sky:18%;--goldline:#bc985d}
+body[data-zone="1"]{--lx:100%}
+body[data-zone="2"],body[data-zone="3"]{--ly:100%;--sky:87%}
+body[data-zone="3"]{--lx:100%}
+body:not(.welcome),body.welcome{
+ background:linear-gradient(#040c16aa,#040d18eb 65%),url(../realms.png) var(--lx) var(--ly)/201% 201% fixed,#07101c}
+body.welcome{background:linear-gradient(90deg,#040d19fc,#041020dc 40%,#08142233 80%),url(../realms.png) 0 0/201% 201% fixed}
+body .banner .land{filter:none!important;background:#071222!important;overflow:hidden}
+body .banner .land:before{content:"";position:absolute;inset:0 14% 0 22%;background:url(../realms.png) var(--lx) var(--sky)/201% 306%;mask-image:linear-gradient(90deg,transparent,#000 38%,#000 73%,transparent)}
+body .banner .land:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#060d19ba,transparent 38%)}
+body .arena.battlefield{background:linear-gradient(#04142655,transparent 40%,#060f19aa),url(../realms.png) var(--lx) var(--ly)/201% 201%!important;filter:none!important}
+body .arena.battlefield:before{display:none}
+.dust,.dust:after{position:absolute;pointer-events:none;inset:0 23% 0 38%;background:radial-gradient(circle,#fff4ba 1px,transparent 2px) 0 0/97px 77px,radial-gradient(circle,#ffd489 1px,transparent 2px) 0 0/163px 59px;animation:embers 13s linear infinite}
+.dust:after{content:"";inset:0;animation-duration:21s;transform:scaleX(-1)}
+@keyframes embers{0%{opacity:0}35%,70%{opacity:.85}100%{background-position:70px -110px,20px -65px;opacity:0}}
+body button.musicToggle{
+ display:inline-grid;place-items:center;width:42px;height:42px;min-width:42px;padding:0;
+ border:1px solid #d5af6c;border-radius:50%;background:radial-gradient(#253740,#081422);color:#ffe1a3;
+ box-shadow:inset 0 0 0 3px #0a1620,0 2px 6px #0006}
+body button.musicToggle:hover{color:#fff3cb;border-color:#ffe1a3}
+body .musicToggle svg{width:28px;height:28px;pointer-events:none}
+.musicToggle[aria-pressed=true] .muteLine{display:none}
+.musicToggle[aria-pressed=false] svg{color:#ccbfa9}
+body.welcome .musicToggle{position:fixed;right:24px;top:20px;z-index:10;width:50px;height:50px}
+header nav{gap:4px}
+header nav button{padding-inline:8px}
+body .cards .card{
+ border-radius:13px;border:1px solid #998565;background:linear-gradient(165deg,#213843,#0b1825 74%);
+ box-shadow:inset 0 0 0 3px #06111e,0 5px 12px #0007;transition:transform .19s,border-color .19s,box-shadow .19s}
+body .foeRow .card{background:linear-gradient(165deg,#412f32,#1d1721 75%)}
+.cards .card .portrait{background:radial-gradient(ellipse at 50% 72%,color-mix(in srgb,var(--tone) 45%,#10212c),#040e1a 83%);border-bottom:1px solid var(--tone)}
+body .cards .card .portrait .animal{width:100%;height:100%;background-size:cover!important;background-position:50% 36%!important;transition:transform .32s;transform:none;image-rendering:auto}
+body .cards .card:hover:not(:disabled) .animal{transform:scale(1.07)}
+.cards .card strong{letter-spacing:.35px;color:#ffe7be}
+body .cards .card .mark{background:#081321;color:#ffe6aa;box-shadow:0 2px 6px #000a;z-index:3}
+body .cards .card.selected,body .cards .card:not(:disabled):hover{border-color:var(--tone);box-shadow:inset 0 0 0 2px #0a1421,0 0 13px color-mix(in srgb,var(--tone) 48%,transparent)}
+body .cards .card.selected .mark{background:var(--tone);color:#04111d}
+body .cards .card.selected .inlay{border:2px solid var(--tone);background:linear-gradient(transparent 60%,color-mix(in srgb,var(--tone) 21%,transparent))}
+body .squadHint,body .dock{background:linear-gradient(110deg,#132a39,#0c1725 65%,#152331);border-color:#b99759aa}
+.dock .lineup{flex:1;display:flex;gap:6px;justify-content:center;align-items:center;color:#ccbeaa;font-size:13px}
+.dock .lineup .seal{width:40px;height:40px;padding:0;overflow:hidden;display:block;position:relative;border:1px solid var(--tone);border-radius:50%;background:#071522}
+.lineup .seal:hover:after{content:"×";position:absolute;inset:0;display:grid;place-items:center;background:#24080dbd;color:white;font-size:25px}
+.lineup .animal,.sanctum .orb .animal{display:block;width:100%;height:100%;border-radius:50%;image-rendering:auto}
+button[data-k=lab]{background:linear-gradient(#595086,#302651);border-color:#c8abef;color:#fff0ff}
+dialog:has(.sanctum){background:linear-gradient(#0b1524e8,#171529ef 55%,#101522),url(../realms.png) 0 100%/201% 201%;border-color:#bc995d}
+.sanctum .sources{display:grid;grid-template-columns:1fr 1.05fr 1fr;gap:12px}
+.sanctum .source{background:#091224c9;border:1px solid #807091;border-radius:12px;text-align:center;padding:9px}
+.sanctum .result,.sanctum .newborn{background:radial-gradient(ellipse at 45% 40%,#67478570,#13172a 80%);border:1px solid #c39f65;box-shadow:inset 0 0 20px #bb86ff18}
+.sanctum .result{position:relative}
+.sanctum .result:before,.sanctum .result:after{content:"✦";position:absolute;top:42%;left:-16px;font-size:23px;color:#ffe1a4;text-shadow:0 0 9px #ffcb6b}
+.sanctum .result:after{left:auto;right:-16px}
+.egg{display:block;margin:5px auto;width:86px;filter:drop-shadow(0 4px 14px #b698fa66);animation:floatEgg 3s ease-in-out infinite}
+@keyframes floatEgg{50%{transform:translateY(-5px)}}
+.hollow,.orb{position:relative;width:76px;height:76px;flex:none;border-radius:50%;background:radial-gradient(var(--shine,#473c62),#0a1121 73%);border:1px solid #eac17b}
+.hollow{margin:17px auto;display:grid;place-items:center;border-style:dashed;color:#ffdfa6}
+.hollow svg{width:26px;height:26px}
+.orb:after{content:"";position:absolute;inset:-5px;border:1px dashed #ffde8a99;border-radius:50%;animation:runes 34s linear infinite}
+@keyframes runes{to{transform:rotate(360deg)}}
+.elder,.sanctum .previewPair{display:flex;gap:18px;align-items:center;justify-content:center;text-align:left;margin:7px auto}
+.elder .orb{width:56px;height:56px}
+.sanctum .elder h3{margin:0}
+.sanctum .traitList button.on,.sanctum .source button.on{border-color:#ffd687;box-shadow:inset 0 0 10px #ffc86944;background:#483953}
+.sanctum .inherit .orb{width:92px;height:92px}
+.sanctum .newborn{padding:14px;border-radius:14px}
+.hatched .orb{animation:revealKid 1.2s both}
+.hatched .inherit>.animal:first-child{animation:merge .65s both}
+.hatched .inherit>.animal:nth-child(2){animation:merge .65s .1s both}
+@keyframes merge{50%{transform:translateX(20px);filter:brightness(1.8)}}
+@keyframes revealKid{0%,21%{opacity:0;transform:scale(.1)}47%{opacity:1;transform:scale(1.18);box-shadow:0 0 50px 16px var(--shine);filter:brightness(2.5)}100%{box-shadow:0 0 20px var(--shine)}}
+@media(prefers-reduced-motion:reduce){.sanctum *,.orb:after,.dust,.dust:after{animation:none!important}}
+
+/* Квадратный портрет из атласа. В широких картах кадрируем по линии глаз. */
+body .animal.rival{display:block;position:relative;overflow:hidden;background:#101721;image-rendering:auto;isolation:isolate}
+.animal.rival:before{
+ content:"";position:absolute;inset:50% auto auto 50%;width:100%;aspect-ratio:1;transform:translate(-50%,-50%);
+ background:url(../hunters.png) var(--hx) var(--hy)/400% 200% no-repeat
+}
+body .cards .card .portrait .animal.rival{position:absolute;background:#171118}
+.card .animal.rival:before{top:36%;transform:translate(-50%,-36%)}
+body[data-zone="3"] .foeRow .card{background:linear-gradient(#5d3626,#29171b 65%,#140f19)}
+body[data-zone="3"] .foeRow .card strong{font-size:clamp(14px,1.26vw,19px)}
+
+.animal.rival.localFoe:before{background-image:url(../factions.png);background-size:500% 400%}
+body[data-zone="0"] .foeRow .card{background:linear-gradient(#73421f,#281919 75%)}
+body[data-zone="1"] .foeRow .card{background:linear-gradient(#255267,#0b1c2a 75%)}
+body[data-zone="2"] .foeRow .card{background:linear-gradient(#59316c,#1c122b 75%)}
+
+/* Портреты драконов. Квадрат остаётся целым в жетонах и кадрируется в широких картах. */
+body .animal.dragonFace{display:block;position:relative;overflow:hidden;background:#101522;isolation:isolate;image-rendering:auto}
+body .cards .card .portrait .animal.dragonFace{position:absolute;inset:0}
+.dragonFace .dragonFrame{display:block;position:absolute;top:50%;left:50%;width:100%;aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none}
+.card .dragonFace .dragonFrame{top:36%;transform:translate(-50%,-36%)}
+.dragonFrame .dragonPart{display:block;position:absolute;inset:0;background-image:url(../dragons.png);background-size:301% 201%;background-repeat:no-repeat}
+.dragonFrame .hornPart{mask-image:radial-gradient(ellipse 75% 42% at 2% 0%,black 78%,transparent 100%)}
+.dragonFrame .horn1{mask-image:radial-gradient(ellipse 70% 59% at 4% 0%,black 77%,transparent 100%)}
+.dragonFrame .horn5{mask-image:radial-gradient(ellipse 57% 65% at 0% 6%,black 78%,transparent 100%)}
+.dragonFrame .wingPart{mask-image:linear-gradient(45deg,black 22%,transparent 30%)}
+.dragonFrame .bloodGem{display:block;position:absolute;top:78%;left:38%;width:11%;aspect-ratio:1;transform:rotate(45deg);background:linear-gradient(135deg,#fff,var(--jewel) 43%,#19172c);border:1px solid #ffd675;box-shadow:0 0 0 1px #351f14,0 0 7px var(--jewel)}
+
+@media(max-height:780px){
+ dialog:has(.sanctum){padding-block:12px}
+ .sanctum>h2{display:inline-block;font-size:23px;margin:0 12px}
+ .sanctum>p,.sanctum>p.zoneTip{margin:5px 0;line-height:1.3}
+ .sanctum .brood{padding-block:5px}
+ .sanctum .sources .source{padding:5px}
+ .sanctum .source button{padding-block:4px}
+ .sanctum .elder{margin:4px auto}
+ .sanctum .buttons{margin:5px 0}
+}
+
+.sanctum .breed[draggable=true]{cursor:grab}
+.sanctum .breed[draggable=true]:active{cursor:grabbing}
+.draggingParent .breed.moving{opacity:.55}
+.draggingParent #coach,.draggingParent #focusBox{visibility:hidden}
+.draggingParent .sanctum .source.canDrop{border:1px dashed #e6bd77;box-shadow:inset 0 0 22px #efc87524}
+.draggingParent .sanctum .source.dropHere{border:1px solid #ffe4a0;background:#45304a;box-shadow:0 0 16px #f4c77766,inset 0 0 22px #efc87538}
+
+.sanctum .elder[draggable=true]{cursor:grab}
+.sanctum .elder[draggable=true]:active{cursor:grabbing}
+.draggingParent .elder.moving{opacity:.55}
+.sanctum .brood.canDrop{border-radius:12px;outline:1px dashed #e6bd77;outline-offset:-1px}
+.sanctum .brood.dropHere{outline:2px solid #ffe4a0;background:#f4c7771a}
+.sanctum .brood .returnTarget{outline:2px solid #fff1bd;outline-offset:1px}
+
+/* Вид на первый перевал. */
+body.inOpening{overflow:hidden}
+.opening{position:fixed;inset:0;z-index:10000;isolation:isolate;overflow:hidden;background:#080e18;animation:openScene 4.2s both}
+.openingView{position:absolute;inset:0;background:url(../realms.png) 0 0/201% 201%;animation:passApproach 4.2s ease-out both;transform-origin:56% 45%}
+.opening:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(#050a12 0 5%,#060b1433 18%,transparent 42%,#060b1488 63%,#040914ed 89%,#050a12 95%)}
+.openingCaption{position:absolute;z-index:1;top:61%;width:100%;text-align:center;text-shadow:0 3px 14px #000;animation:openWords 4.2s both}
+.openingCaption div{font:bold 13px system-ui;letter-spacing:4px;text-transform:uppercase;color:#ffd691}
+.openingCaption div:before,.openingCaption div:after{content:'✦';margin:0 16px}
+.openingCaption h1{font:bold clamp(42px,5vw,88px)/1.1 Georgia,serif;color:#fff0cd;margin:12px auto}
+.openingCaption p{font-size:clamp(16px,1.35vw,23px);color:#fff7e6;margin:0}
+.opening .openingSkip{position:absolute;bottom:6%;right:3%;z-index:2;border:1px solid #c9ab73a3;background:#080f1cbb;color:#ffdfaa;padding:10px 18px}
+@keyframes openScene{0%,100%{opacity:0}7%,90%{opacity:1}}
+@keyframes passApproach{from{transform:scale(1.015)}to{transform:scale(1.2)}}
+@keyframes openWords{0%,10%{opacity:0;transform:translateY(14px)}24%,86%{opacity:1;transform:none}98%,100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){
+ .opening,.opening *{animation:none!important}
+}
+
+#cardTip{max-width:320px;line-height:1.35}
+#cardTip .faultInfo{padding:7px 0;border-block:1px solid #d5b27444;color:#efd9b7}
+.sanctum .elder small.mutationTag{color:#ffb598;margin-top:3px}
+.card small.bad{white-space:normal;justify-content:center;text-align:center}
+
+/* Врата и рассвет занимают верхнюю и нижнюю половины одной иллюстрации. */
+body[data-zone="3"]:not(.welcome){background:linear-gradient(#050a168c,#080f19ef 65%),url(../belfry.png) center top/100% 201% fixed}
+body[data-zone="3"] .banner .land:before{background:url(../belfry.png) 50% 20%/100% 476%;inset:0 12% 0 23%}
+body[data-zone="3"] .arena.battlefield{background:linear-gradient(#0b152a55,transparent 36%,#140d1b80),url(../belfry.png) center top/100% 201%!important}
+.opening.epilogue{animation-duration:6.2s}
+.haven,.towerZoom,.towerZoom>div,.dawnGlow{position:absolute;inset:0}
+.haven{background:url(../belfry.png) center bottom/100% 200.6%;animation:sunrise 6.2s ease-out both}
+.towerZoom{transform-origin:50% 71%;perspective:105vw;perspective-origin:50% 71%;animation:enterTower 6.2s both}
+.towerZoom>div{background:url(../belfry.png) center top/100% 200.2%}
+.bellTower{clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,43% 87%,57% 87%,57% 67%,56.5% 63%,55% 60%,53% 57.5%,50% 56%,47% 57.5%,45% 60%,43.5% 63%,43% 67%,43% 87%)}
+.gateLeft{clip-path:polygon(42% 54%,50.05% 54%,50.05% 88%,42% 88%);transform-origin:43% 70%;--turn:91deg}
+.gateRight{clip-path:polygon(49.95% 54%,58% 54%,58% 88%,49.95% 88%);transform-origin:57% 70%;--turn:-91deg}
+.gateLeft,.gateRight{animation:unlockGates 6.2s both}
+.dawnGlow{background:radial-gradient(ellipse at 50% 63%,#fffde7,#ffda8880 50%,transparent 80%);animation:firstLight 6.2s both}
+.epilogue .openingCaption{animation:arrival 6.2s both}
+@keyframes unlockGates{0%,15%{transform:rotateY(0)}43%,100%{transform:rotateY(var(--turn))}}
+@keyframes enterTower{0%{transform:scale(1)}18%{transform:scale(1.25)}35%{transform:scale(2.4);opacity:1}50%,100%{transform:scale(9);opacity:0}}
+@keyframes firstLight{0%,23%,59%,100%{opacity:0}40%{opacity:.94}}
+@keyframes sunrise{0%,28%{transform:scale(1.4) translateY(28%)}55%{transform:scale(1.02)}100%{transform:scale(1.08)}}
+@keyframes arrival{0%,45%{opacity:0;transform:translateY(12px)}56%,93%{opacity:1;transform:none}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){
+ .opening.epilogue,.epilogue *{animation:none!important}
+ .epilogue .towerZoom,.epilogue .dawnGlow{display:none}
+}

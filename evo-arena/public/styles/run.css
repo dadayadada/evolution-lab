@@ -1,0 +1,130 @@
+/* Семь перевалов */
+.welcome main{position:relative}
+.prologue{z-index:1}
+.herald{position:absolute;right:0;top:50%;transform:translateY(-50%) rotate(5deg);width:min(33vw,53vh);aspect-ratio:1;border:3px solid #eac685;box-shadow:0 0 0 7px #161c23,0 0 0 8px #f4cd8a99,0 18px 48px #020508a1;border-radius:50%;padding:7px;background:#282021}
+.herald:before,.herald:after{content:'';position:absolute;inset:-4%;border:1px solid #ffe6aa8a;border-radius:50%}
+.herald:after{inset:-6%;border:2px dashed #ffe6aa63;transform:rotate(15deg)}
+.herald .animal{border-radius:50%;transform:scaleX(-1)}
+.sigil{color:#ffd191;letter-spacing:3px;font-size:13px;text-transform:uppercase}
+.plain{background:none;box-shadow:none;border:0;color:#e3ddcf;margin-top:12px}
+.progress,.journey,.outcome,.progeny,.previewPair,.newborn,.family>div{display:flex;align-items:center;gap:15px}
+.journey{gap:9px;justify-content:center}
+.journey span{position:relative;border:1px solid #745f40;display:grid;place-items:center;width:25px;height:25px;border-radius:50%;font:bold 12px Georgia;color:#c6bcaf;background:#172128}
+.journey span+span:before{content:'';position:absolute;height:1px;width:9px;background:#987b51;left:-10px}
+.journey .passed{color:#96e2bf;border-color:#52836f}
+.journey .current{color:#2c1d12;background:#f9cd85;border-color:#ffe1a0;box-shadow:0 0 0 3px #fdd38530}
+.hearts{font-size:21px;color:#ff9480;letter-spacing:3px;white-space:nowrap;line-height:1}
+.hearts i{color:#5d4c49;font-style:normal}
+nav button{padding:7px 10px}
+.brand{white-space:nowrap}
+body[data-level="1"] .land{filter:hue-rotate(42deg)}
+body[data-level="2"] .land{filter:saturate(.6)}
+body[data-level="3"] .land{filter:sepia(.4)}
+body[data-level="4"] .land{filter:hue-rotate(-20deg) saturate(1.6)}
+body[data-level="5"] .land{filter:hue-rotate(170deg)}
+body[data-level="6"] .land{filter:sepia(.65) saturate(1.7)}
+.banner>div{padding-block:10px}
+.banner .elementWheel{min-height:133px}
+.card .portrait{background:radial-gradient(ellipse at center,var(--tone) -80%,#0b111c 78%)}
+.card .portrait .animal{height:100%;width:100%;left:0;top:0;transform:none;background-size:contain!important;background-repeat:no-repeat}
+.card:hover .portrait .animal{transform:scale(1.08)}
+.card,.card.breed{--artH:clamp(100px,13vh,152px)}
+.card .stats{top:calc(var(--artH) - 19px)}
+.card strong{margin-top:5px}
+.card small.bad{color:#ffaf95;font-size:11px}
+.cards{row-gap:14px}
+.squadHint button{padding:4px 11px;margin-left:auto;white-space:nowrap;font-size:13px}
+.dock{z-index:5;position:sticky;bottom:6px;gap:16px}
+.dock .meter{gap:3px;flex-shrink:1;min-width:0}
+.dock .meter i{max-width:.85vw}
+.dock>div:first-child,.dock .primary,.dock small{white-space:nowrap}
+.dock p{max-width:35%;font-size:13px}
+.brood{max-height:clamp(185px,28vh,285px);overflow-y:auto;padding:8px 6px 12px;scrollbar-color:#956f42 #101a21}
+.brood .card{--artH:77px;gap:1px}
+.brood .card .stats{top:62px}
+.sources{margin-block:8px}
+.source h3{margin:5px 0}
+.source button{font-size:13px;padding:5px 9px;margin:2px}
+.source .on{background:#3d3a29;border-color:#f1c782}
+.traitList{display:grid;gap:2px;margin-top:6px}
+.traitList button{margin:0;justify-content:space-between;padding:4px 10px}
+.traitList .on:before{content:'✓';color:var(--gold)}
+.traitList b{color:#ffe0a2;margin-left:auto}
+.previewPair, .newborn{margin:8px 0}
+.previewPair .animal,.newborn .animal,.progeny .animal{height:90px;width:90px;border-radius:12px;border:1px solid #be9e69}
+.newborn .animal{animation:hatch .65s ease-out}
+@keyframes hatch{0%{opacity:0;transform:scale(.6) rotate(-8deg);filter:brightness(4)}70%{transform:scale(1.08)}}
+.newborn button{margin-left:auto}
+.risk{font-size:14px;color:#dfc699}
+dialog:has(.brood){padding-block:18px}
+dialog:has(.brood) h2{margin-bottom:5px}
+dialog .buttons{margin:9px 0}
+dialog h3{color:#f4d099}
+dialog .elementWheel{margin:0 auto}
+.road{margin:16px 0}
+.road>div{display:flex;align-items:center;gap:20px;padding:12px 15px;border-bottom:1px solid #424339;background:#0f181e7a}
+.road>div.here{background:#473922;border:1px solid #cfaa71;border-radius:6px}
+.road>div>:first-child{color:#f8cc84}
+.road>div>:nth-child(2){margin-right:auto}
+.road h3{min-width:30%}
+.road strong{min-width:18%;text-align:right;color:#9be0ca}
+.family>div{flex-wrap:wrap;margin:7px 0 22px;gap:8px}
+.family button{padding:5px 10px;font-size:13px}
+.family button .animal{height:35px;width:35px;border-radius:50%}
+.family .progeny{gap:20px}
+.family .progeny .animal{width:128px;height:128px}
+.prizes{text-align:center;padding:clamp(26px,6vh,90px) 0}
+.prizes>p,.omens{margin-top:15px;color:#e4ddd4}
+.omens .gene{font-size:16px}
+.gifts{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin:32px auto;max-width:1090px}
+.gifts button{display:flex;flex-direction:column;justify-content:flex-start;gap:16px;background:radial-gradient(ellipse at top,#364149,#0f1921);border:1px solid #bd935d;border-radius:18px;padding:25px 20px;box-shadow:inset 0 0 0 4px #0f141b,inset 0 0 0 5px #b397624a,0 14px 35px #03060780;animation:openPanel .45s backwards}
+.gifts button:nth-child(2){animation-delay:.1s}
+.gifts button:nth-child(3){animation-delay:.2s}
+.gifts button:hover{border-color:#ffdf9a;transform:translateY(-6px);background:#24323a}
+.gifts p{font-weight:400;line-height:1.55}
+.gifts strong{margin-top:auto;color:#ffda8b;border-top:1px solid #886d4d;padding-top:12px;width:82%}
+.relic{width:clamp(95px,17vh,180px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:radial-gradient(#438b73,#13332e);border:2px solid #edc483;box-shadow:0 0 0 5px #0d1a22,0 0 0 6px #ad9862;margin:7px auto;color:#d4ffde}
+.relic .animal{border-radius:50%}
+.relic .ico{width:58%;height:58%;stroke-width:1}
+.relic.blue{background:radial-gradient(#477fa3,#152d48);color:#cdf4ff}
+.outcome{justify-content:space-between;margin-bottom:12px;border-bottom:1px solid #85704e;padding-bottom:12px}
+.outcome h2{font-size:20px;margin-top:4px}
+@media(max-height:820px){.card{--artH:88px;gap:1px}.card strong{font-size:19px}.banner .elementWheel{min-height:118px}.squadHint{margin-top:9px;padding-block:5px}.gifts button{gap:12px}.sources .source{padding:9px}.brood .card{--artH:70px}.brood .card .stats{top:55px}}
+@media(max-width:1210px){.brand{font-size:21px}.progress{gap:9px}.journey{gap:5px}.journey span{width:21px;height:21px}.journey span+span:before{left:-6px;width:5px}nav button{font-size:13px;padding:6px}.cards{gap:7px}.herald{width:25vw}.dock p{max-width:25%}}
+@media(max-width:1080px){.herald{display:none}.wrap{justify-content:center}.cards.own,.cards.foeRow{grid-template-columns:repeat(6,1fr)}}
+
+body[data-level="1"]{--weather:hue-rotate(43deg) saturate(.9)}
+body[data-level="2"]{--weather:grayscale(.52) brightness(.93)}
+body[data-level="3"]{--weather:sepia(.52)}
+body[data-level="4"]{--weather:hue-rotate(-19deg) saturate(1.7)}
+body[data-level="5"]{--weather:hue-rotate(173deg) saturate(.9)}
+body[data-level="6"]{--weather:sepia(.7) saturate(1.65)}
+body .arena.battlefield:before{content:'';position:absolute;inset:0;background:inherit;filter:var(--weather,none);pointer-events:none}
+.prologue .brief{background:linear-gradient(90deg,transparent 0%,#09101755 76%,transparent);text-shadow:0 1px 5px #020508,0 1px 3px #020508}
+.prizes>.journey{display:none}
+.card .portrait .animal{transform:scale(1.1)}
+.card:hover .portrait .animal{transform:scale(1.17)}
+.card .portrait:after{box-shadow:inset 0 -12px 15px #10141b77}
+@media(min-width:1120px) and (max-height:765px){
+ .banner .cycle{width:125px;height:125px}
+ .banner .elementWheel{min-height:110px;padding-block:0}
+ .banner .key{margin-top:0}
+ .heading{margin-block:7px}
+ .banner h1{font-size:32px}
+ .card:not(.breed){--artH:79px}
+ .card strong{margin-top:2px}
+ .dock{margin-top:9px;padding-block:8px}
+ .dock .primary{padding-block:9px}
+ .squadHint{margin-top:7px;padding-block:4px}
+}
+
+.sourcesRow,.inherit{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.inherit{flex-shrink:0}
+.inherit .animal:not(:last-child){width:56px;height:56px;animation:none;border-color:#947658}
+.sourcesRow span{background:#0b1419a6;border:1px solid #73624780;padding:4px 8px;border-radius:4px;font-size:13px}
+.sourcesRow b{color:#ffdc94}
+.family .sourcesRow{margin-top:7px}
+@media(min-width:1120px) and (max-height:765px){
+ .card .stats{top:calc(var(--artH) - 19px)}
+ .card .stats>*{height:26px;font-size:15px}
+}

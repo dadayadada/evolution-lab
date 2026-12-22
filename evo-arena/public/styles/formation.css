@@ -1,5 +1,5 @@
 .seal{display:inline-block;width:38px;height:38px;overflow:hidden;border:2px solid #d5ac6d;border-radius:50%;box-shadow:0 3px 8px #0009;flex:none;background:#171e21}
-.seal .animal{width:100%;height:100%;background-size:407% 203%}
+.seal .animal{width:100%;height:100%;background-size:cover}
 .seal.flight{position:fixed;z-index:90;pointer-events:none;box-shadow:0 0 0 2px #30210f,0 0 22px #ffc66385}
 .heading .forecastTokens,.prediction>span{display:flex;align-items:center;gap:4px}
 .heading .forecastTokens{margin-left:auto}
@@ -39,14 +39,6 @@
 .rank b,.vacant{font:24px Title;margin-top:3px}
 .rank .gene,.vacant{background:#10171bea;border-radius:6px;padding:3px 10px}
 #totals{justify-content:center;gap:25px}#totals b{font:23px Title;color:#ffde9e}
-
-
-
-
-
-
-
-
 @keyframes revealValue{from{transform:translateY(-3px);opacity:.85;color:#ffdd94}}
 .controlStrip{gap:10px;justify-content:center}
 .controlStrip button{min-width:88px}
@@ -70,3 +62,47 @@
 .squadHint b,.squadHint svg{color:#ffcf80;white-space:nowrap}
 .squadHint b{padding-right:14px;border-right:1px solid #65543a}
 @media(max-height:820px){.squadHint{margin-top:10px;padding:6px 12px;font-size:13px}.cards .card.foe{--artH:74px}}
+
+
+/* Для большого резерва раскладываем участников в два ряда. */
+.musterHead{gap:16px}
+.prediction{min-width:0;max-width:53%}
+.prediction b{line-height:1.1;font-size:clamp(16px,1.4vw,20px)}
+.prediction>span{display:grid;grid-template-columns:repeat(5,auto);gap:2px}
+.prediction .seal{width:29px;height:29px}
+.longBench{display:grid;grid-template-columns:repeat(var(--bench-count),minmax(0,1fr));gap:10px;padding-block:20px}
+.longBench .reserveToken{grid-template-columns:auto 1fr;grid-template-rows:auto auto;gap:2px 7px;align-items:center;padding:8px 10px}
+.longBench .reserveToken .seal{grid-row:1/3;width:clamp(43px,4vw,55px)}
+.longBench .reserveToken strong{font-size:18px;margin:0;overflow:hidden;text-overflow:ellipsis;max-width:100%;white-space:nowrap}
+.longBench .reserveToken .stats{font-size:14px;gap:7px;justify-content:center;min-width:0}
+.longBench .stats .ico{width:14px;height:14px}
+.longBench .reserveToken.enlisted:after{right:3px;top:0;font-size:10px}
+.longBench .reserveToken.examining{transform:translateY(-3px)}
+.muster .branch{gap:8px}
+.muster .branch span{font-size:14px;line-height:1.22}
+.muster .branch b{font-size:19px}
+#ranks.ranksMany{display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr));align-content:center;gap:11px 6px;margin-block:10px}
+.ranksMany .rank{gap:0;min-width:0}
+.ranksMany .rank .seal{width:clamp(46px,6.7vh,68px);max-width:81%;border:2px solid #e6ba77;box-shadow:0 3px 8px #000b}
+.ranksMany .rank b{font-size:17px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ranksMany .rank .gene{font-size:12px;padding:2px 4px;gap:3px}
+.ranksMany .rank .gene .ico{width:13px;height:13px}
+.heading .forecastTokens:has(.seal:nth-child(5)) .seal+.seal{margin-left:-13px}
+@media(max-height:820px){
+ .muster .longBench{padding:9px 0 12px}
+ .longBench .reserveToken{padding-block:4px}
+ .longBench .reserveToken .seal{width:43px}
+ #ranks.ranksMany{gap:5px;margin-block:4px}
+ .ranksMany .rank .seal{width:40px}
+ .ranksMany .rank b{font-size:15px;margin-top:1px}
+ .muster .controlStrip{margin-top:12px}
+}
+@media(max-width:1110px){
+ .longBench .reserveToken{padding-inline:4px;gap:0 4px}
+ .longBench .reserveToken .seal{width:34px}
+ .longBench .reserveToken strong,.ranksMany .rank b{font-size:15px}
+ .longBench .stats,.ranksMany .rank .gene{font-size:12px}
+ .muster .branch{padding-inline:7px}
+ .muster .branch span{font-size:13px}
+ .muster .branch b{font-size:17px}
+}

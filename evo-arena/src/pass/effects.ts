@@ -32,14 +32,16 @@ function inspectCard(el:HTMLElement){
    tip.id='cardTip';
    tip.innerHTML=`<strong>${nameOf(p)}</strong> · ${gene(p.gene)}
      <p>${icon('bag')} Вес ${p.w}　${icon('blade')} Сила ${p.power}</p>
-     <p>Преимущество против · ${gene((p.gene+1)%4)}</p>
-     <p>Уязвимость · ${gene((p.gene+3)%4)}</p>
-     ${mode==='foe'?'<small>Клик — отметить прогноз</small>':'<p>Скрытый ген · '+gene(p.hidden)+'</p><small>HP '+p.hp+' · атака '+p.atk+' · метаболизм '+p.k+'</small>'}
+     ${mode==='foe'?'':`<p class="faultInfo">${faultDetails(p)}</p>`}
+     <p>В бою за каждого соперника</p>
+     <div>${gene((p.gene+1)%4)} +5% силы　${gene((p.gene+3)%4)} −5% силы</div>
+     ${mode==='foe'?'<small>Клик — отметить прогноз</small>':'<p>Скрытый ген · '+gene(p.hidden)+'</p><small>HP '+p.hp+' · атака '+p.atk+' · метаболизм '+p.k+'</small><p>Осталось скрещиваний · '+p.uses+'</p>'}
      ${el.classList.contains('dim')?'<p>Не помещается в остаток снабжения</p>':''}`;
    (el.closest('dialog')||document.body).append(tip);
    const r=el.getBoundingClientRect();
    tip.style.left=Math.max(6,Math.min(innerWidth-tip.offsetWidth-6,r.x+(r.width-tip.offsetWidth)/2))+'px';
-   tip.style.top=(r.y>tip.offsetHeight+12?r.y-tip.offsetHeight-9:r.bottom+9)+'px';
+   const top=r.y>tip.offsetHeight+12?r.y-tip.offsetHeight-9:r.bottom+9;
+   tip.style.top=Math.max(6,Math.min(innerHeight-tip.offsetHeight-6,top))+'px';
  },420);
 }
 document.addEventListener('pointerover',e=>{
@@ -57,3 +59,53 @@ document.addEventListener('focusin',e=>{
 document.addEventListener('focusout',hideTip);
 document.addEventListener('scroll',hideTip,true);
 window.addEventListener('resize',hideTip);
+
+// Вступление перекрывает уже подготовленный экран отряда.
+// Пока оно идёт, карточки и меню не принимают клики и нажатия клавиш.
+function openPrologue(){
+ const scene=document.createElement('section');
+ scene.className='opening';
+ scene.setAttribute('aria-label','Вступление');
+ scene.innerHTML=`<div class="openingView"></div>
+ <div class="openingCaption"><div>Первый из трёх перевалов</div><h1>Янтарный перевал</h1>
+ <p>Дружина перекрыла мост. Проведи стаю через ущелье.</p></div>
+ `;
+ showCinema(scene,quiet()?1800:4200);
+}
+function openEpilogue(){
+ const scene=document.createElement('section');
+ scene.className='opening epilogue';
+ scene.setAttribute('aria-label','Финал забега');
+ scene.innerHTML=`<div class="haven"></div>
+ <div class="towerZoom" aria-hidden="true">
+   <div class="bellTower"></div><div class="gateLeft"></div><div class="gateRight"></div>
+ </div>
+ <div class="dawnGlow"></div>
+ <div class="openingCaption"><div>Все три перевала пройдены</div><h1>Последний звон</h1>
+ <p>Три перевала позади. Стая наконец обрела новый дом.</p></div>`;
+ showCinema(scene,6200,playLastBell());
+}
+function showCinema(scene:HTMLElement,duration:number,onFinish?:()=>void){
+ scene.insertAdjacentHTML('beforeend',`<button type="button" class="openingSkip">Пропустить ${icon('arrow')}</button>`);
+ const skip=scene.querySelector('button');
+ const finish=()=>{
+   clearTimeout(timer);
+   onFinish?.();
+   document.removeEventListener('keydown',onKey,true);
+   scene.remove();
+   $('game').inert=$('head').inert=false;
+   document.body.classList.remove('inOpening');
+ };
+ function onKey(e:KeyboardEvent){
+   if(['Escape',' ','Enter'].includes(e.key)&&!e.repeat){
+     e.preventDefault();e.stopPropagation();finish();
+   }
+ }
+ const timer=window.setTimeout(finish,duration);
+ skip.addEventListener('click',finish);
+ document.addEventListener('keydown',onKey,true);
+ document.body.classList.add('inOpening');
+ $('game').inert=$('head').inert=true;
+ document.body.append(scene);
+ skip.focus({preventScroll:true});
+}

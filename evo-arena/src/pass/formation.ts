@@ -1,12 +1,12 @@
 // Снимок решения после добавления каждой карты в резерв.
 // Используем ту же таблицу и те же правила равенства, что в самом бою.
 function formationSteps(pool:Beast[],limit:number){
- const {grid}=bellman(pool,limit);
+ const {grid,layers,cap}=bellman(pool,limit);
  const unpack=(cell:Cell)=>cell.ids.map(j=>pool[j]);
  return pool.map((candidate,j)=>{
    const remaining=limit-candidate.w;
    const prior=grid[j][limit],best=grid[j+1][limit];
-   const rest=remaining>=0?grid[j][remaining]:null;
+   const rest=remaining>=0?layers[j][cap-1][remaining]:null;
    return {candidate,remaining,prior:unpack(prior),rest:rest?unpack(rest):[],
      withValue:rest?candidate.power+rest.value:null,withoutValue:prior.value,
      row:grid[j+1],best:unpack(best),take:best.take};
@@ -43,12 +43,12 @@ function predictFlight(id:number,source:DOMRect){
  dest.animate([{opacity:0},{opacity:1}],{duration:120,delay:345,fill:'backwards'});
 }
 function formationScreen(){
- const bridge=db.limit===9,forecast=bridge?bellman(enemy,10).team:guess();
+ const bridge=db.limit===brokenLimit(),forecast=bridge?bellman(enemy,LIMIT).team:guess();
  return `<section class="muster" id="muster">
- <div class="musterHead"><div><label>${bridge?'Диверсия · снабжение 10 → 9':'Разведка · лимит веса 10'}</label><h1>${bridge?'Враг меняет строй':'Сбор вражеского отряда'}</h1></div>
+ <div class="musterHead"><div><label>${bridge?'Диверсия · снабжение '+LIMIT+' → '+db.limit:'Разведка · лимит веса '+LIMIT}</label><h1>${bridge?'Враг меняет строй':'Сбор вражеского отряда'}</h1></div>
  <div class="prediction"><span>${tokens(forecast)}</span><div><label>${bridge?'До диверсии':'Твой прогноз'}</label>
  <b>${forecast.length?formationNames(forecast)+' · '+strength(forecast):'Без прогноза'}</b></div></div></div>
- <div class="bench">${enemy.map((p,j)=>`<div id="bench${j}" class="reserveToken"><span class="seal">${portrait(p)}</span><strong>${nameOf(p)}</strong>${stats(p)}</div>`).join('')}</div>
+ <div class="bench ${enemy.length>7?'longBench':''}" style="--bench-count:${Math.ceil(enemy.length/2)}">${enemy.map((p,j)=>`<div id="bench${j}" class="reserveToken"><span class="seal">${portrait(p)}</span><strong>${nameOf(p)}</strong>${stats(p)}</div>`).join('')}</div>
  <div class="staging">
  <div class="compare" aria-live="polite" id="comparison"></div>
  <div class="linebox"><label id="lineLabel">Лучший состав сейчас</label>
@@ -68,11 +68,14 @@ function startFormation(){
  let index=0,elapsed=0,settled=false,previous=performance.now(),paused=false;
  let running:Animation[]=[];
  let manualStep=false;
- const duration=quiet()?3300:2650,decision=quiet()?0:850;
+ const pace=Math.min(1,8/rows.length);
+ const duration=(quiet()?3300:2650)*pace,decision=quiet()?0:850*pace;
  const animate=(a:Animation|undefined)=>{if(a){a.playbackRate=rate;running.push(a)}};
  const final=rows[rows.length-1].best;
  function drawTeam(t:Beast[],moving=false){
    const line=$('ranks');
+   line.classList.toggle('ranksMany',t.length>=4);
+   line.style.setProperty('--columns',String(t.length>5?Math.ceil(t.length/2):t.length));
    const old=new Map<number,DOMRect>();
    line.querySelectorAll<HTMLElement>('.rank').forEach(el=>old.set(Number(el.dataset.id),el.querySelector('.seal').getBoundingClientRect()));
    line.innerHTML=t.map(p=>`<div class="rank" data-id="${p.id}">${tokens([p])}<b>${nameOf(p)}</b>${gene(p.gene)}</div>`).join('')||'<span class="vacant">Пока никто не выбран</span>';
@@ -87,8 +90,8 @@ function startFormation(){
       const el=line.children[j] as HTMLElement;
       const to=el.querySelector('.seal').getBoundingClientRect();
       const from=old.get(p.id)||seat(p);
-      if(old.has(p.id)&&Math.abs(to.x-from.x)<2)return;
-      const delay=j*85;
+      if(old.has(p.id)&&Math.hypot(to.x-from.x,to.y-from.y)<2)return;
+      const delay=j*85*Math.min(1,4/t.length);
       animate(flyPortrait(p,from,to,host,delay));
       animate(el.animate([{opacity:0,transform:'scale(.82)'},{opacity:1,transform:'scale(1.08)'},{opacity:1,transform:'none'}],{duration:270,delay:delay+470,fill:'backwards'}));
    });
@@ -101,17 +104,17 @@ function startFormation(){
    $('lineLabel').textContent=summary?'На арену выходят':'Лучший состав сейчас';
    enemy.forEach((q,i)=>$('bench'+i).className='reserveToken '+(i===index?'examining':i>index?'pending':(summary?final:r.prior).includes(q)?'enlisted':'passed'));
    if(summary){
-     const initial=limit===9?bellman(enemy,10).team:guess();
+     const initial=limit===brokenLimit()?bellman(enemy,LIMIT).team:guess();
      const correct=initial.length===final.length&&final.every(q=>initial.includes(q));
-     $('comparison').innerHTML=`<label>Расчёт завершён</label><h2>${limit===9?'Новый состав':!initial.length?'Выбор Беллмана':correct?'Прогноз совпал':'Состав отличается'}</h2>
-      <p>${formationNames(final)} дают ${strength(final)} силы при весе ${mass(final)}. ${limit===9?'После диверсии изменились и стихии врага.':'Теперь вступают в силу преимущества стихий.'}</p>`;
+     $('comparison').innerHTML=`<label>Расчёт завершён</label><h2>${limit===brokenLimit()?'Новый состав':!initial.length?'Выбор Беллмана':correct?'Прогноз совпал':'Состав отличается'}</h2>
+      <p>${formationNames(final)} дают ${strength(final)} силы при весе ${mass(final)}. ${limit===brokenLimit()?'Сравни стихии врага с прежним составом.':'Теперь вступают в силу преимущества стихий.'}</p>`;
      drawTeam(final);return;
    }
    drawTeam(r.prior);
    const detail=r.withValue===null?'Не помещается':p.power+' + '+strength(r.rest)+' = '+r.withValue;
    $('comparison').innerHTML=`<label>Шаг ${index+1} из ${rows.length} · Метод Беллмана</label><h2>${nameOf(p)} · вес ${p.w}</h2>
     <div class="branch"><div><small>Без этой карты</small><span>${formationNames(r.prior)}</span></div><b>${r.withoutValue}</b></div>
-    <div class="branch"><div><small>С картой · остаток веса ${r.remaining}</small><span>${formationNames([p,...r.rest])}</span></div><b>${detail}</b></div>
+    <div class="branch"><div><small>${r.remaining>=0?'С картой · остаток веса '+r.remaining:'С картой · перевес на '+(-r.remaining)}</small><span>${formationNames([p,...r.rest])}</span></div><b>${detail}</b></div>
     <p id="verdict">Сравниваем два варианта…</p>`;
  }
  function settle(){
@@ -119,7 +122,10 @@ function startFormation(){
    if(index===rows.length)return;
    const r=rows[index];
    $('comparison').querySelectorAll('.branch')[r.take?1:0].classList.add('winner');
-   $('verdict').textContent=r.take?'Берём в отряд · сила +'+(r.row[limit].value-r.withoutValue):'Пропускаем · прежний состав сильнее на '+(r.withoutValue-r.withValue);
+   const tie=r.withValue===r.withoutValue;
+   $('verdict').textContent=r.withValue===null?'Пропускаем · превышен лимит веса':
+     tie?(r.take?'Берём':'Пропускаем')+' · при равной силе учитываем вес, число карт и порядок в резерве':
+     r.take?'Берём в отряд · сила +'+(r.withValue-r.withoutValue):'Пропускаем · прежний состав сильнее на '+(r.withoutValue-r.withValue);
    enemy.forEach((p,i)=>{if(i<=index)$('bench'+i).className='reserveToken '+(r.best.includes(p)?'enlisted':'passed')});
    drawTeam(r.best,true);
  }
@@ -140,7 +146,7 @@ function startFormation(){
    if(training())guide();
    if(!quiet())final.forEach((p,j)=>{
      const tag=$('actor1-'+j);
-     flyPortrait(p,positions[j],tag.querySelector('.animal').getBoundingClientRect(),$('game'),j*100,470);
+     flyPortrait(p,positions[j],tag.querySelector('.animal').getBoundingClientRect(),$('game'),j*100/Math.max(1,final.length-1),470);
    });
  }
  controlDraft=action=>{
