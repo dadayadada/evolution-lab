@@ -1,4 +1,3 @@
-// Диагностика сложности без интерфейса. Запуск после сборки: node balance.cjs
 const js=require('node:fs').readFileSync(__dirname+'/public/game.js','utf8');
 function balance(){
  const pool=founders(),results=[];
