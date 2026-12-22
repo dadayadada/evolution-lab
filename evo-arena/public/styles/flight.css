@@ -173,3 +173,6 @@ body[data-zone="3"] .arena.battlefield{background:linear-gradient(#0b152a55,tran
  .opening.epilogue,.epilogue *{animation:none!important}
  .epilogue .towerZoom,.epilogue .dawnGlow{display:none}
 }
+
+.animal.rival.amberGuard:before{background-image:url(../amber-guard.png)}
+.card .animal.rival.amberGuard:before{top:32%;transform:translate(-50%,-32%)}

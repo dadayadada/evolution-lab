@@ -33,10 +33,11 @@ function dragonPart(part:string,kind:number,gene:number){
 }
 function portrait(p:Beast){
  if(p.faction!==undefined){
-   const order=p.faction===3,cols=order?4:5,rows=order?2:4;
+   const order=p.faction===3,amber=p.faction===0;
+   const cols=order||amber?4:5,rows=order||amber?2:4;
    const index=factions[p.faction].offset+p.rank;
    const x=index%cols,y=Math.floor(index/cols);
-   return `<span class="animal rival ${order?'hunter':'localFoe'}" role="img" aria-label="${nameOf(p)}, ${elements[p.gene]}" style="--hx:${x*100/(cols-1)}%;--hy:${y*100/(rows-1)}%"></span>`;
+   return `<span class="animal rival ${amber?'amberGuard':order?'hunter':'localFoe'}" role="img" aria-label="${nameOf(p)}, ${elements[p.gene]}" style="--hx:${x*100/(cols-1)}%;--hy:${y*100/(rows-1)}%"></span>`;
  }
  const horn=p.horn??p.kind,wing=p.wing??p.kind;
  const head=dragonPart('headPart',p.kind,p.gene);

@@ -21,19 +21,21 @@ const encounterPools: [number,number,number,number][][][] = [
    [[3,28,17,1.04],[1,19,12,1],[3,22,17,1.12],[1,17,9,1.1],[2,26,15,1],[2,14,11,1.05],[0,20,11,1.05],[0,23,14,1.02]]
   ]
 ];
-// Индексы портретов внутри двух атласов. В стае игрока таких бойцов нет.
+// Индексы портретов внутри атласов. В стае игрока таких бойцов нет.
 const factions=[
- {name:'Янтарная дружина',offset:0,units:['Медведь','Лис','Вепрь','Рысь','Барсук','Олень']},
+ {name:'Янтарная дружина',offset:0,units:['Рысь','Лис','Олень','Медведь','Барсук','Вепрь','Морж','Тюлень']},
  {name:'Стражи небес',offset:6,units:['Орёл','Сова','Сокол','Ворон','Муфлон','Йети','Сильф']},
  {name:'Двор затмения',offset:13,units:['Лич','Тень','Вампир','Анубис','Банши','Горгулья','Мумия']},
  {name:'Орден охотников',offset:0,units:['Маршал','Лучница','Молот','Алхимик','Оборотень','Ведьма','Колосс','Стрелок']}
 ];
 function makeEnemy(level:number,variant:number,zone=0):Beast[]{
  const firstId=level===0?11:101;
+ // На перевале по два разных портрета на стихию. Порядок карт и параметры боя сохраняются.
+ const seen=[0,0,0,0];
  return encounterPools[level][variant].map(([gene,hp,atk,k],index)=> {
    const unit=localize(beast(firstId+index,index%6,gene,(gene+1+index%3)%4,hp,atk,k),zone);
    unit.faction=level===0?0:level===2?3:zone===2?2:1;
-   unit.rank=index;
+   unit.rank=level===0?gene*2+seen[gene]++:index;
    return unit;
  });
 }

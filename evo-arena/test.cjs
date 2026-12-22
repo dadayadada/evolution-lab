@@ -11,8 +11,9 @@ function verify(){
  for(let z=0;z<4;z++)for(let v=0;v<3;v++){
    const l=[0,1,1,2][z];maxCount=l===2?3:Infinity;
    const list=makeEnemy(l,v,z),cap=limits[l];
-   assert.equal(list.length,factions[z].units.length);
-   assert(list.every((p,i)=>p.faction===z&&p.rank===i));
+   assert.equal(list.length,z===0?6:factions[z].units.length);
+   assert.equal(new Set(list.map(p=>p.rank)).size,list.length);
+   assert(list.every((p,i)=>p.faction===z&&(z?p.rank===i:Math.floor(p.rank/2)===p.gene&&!!factions[z].units[p.rank])));
    assert(pool.every(p=>p.faction===undefined));
    const maxima=Array.from({length:list.length+1},()=>Array(cap+1).fill(0));
    // Независимая проверка всех префиксов и всех промежуточных лимитов.
